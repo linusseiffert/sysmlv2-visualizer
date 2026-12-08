@@ -64,8 +64,8 @@ export function themeCss(t: Theme, edgeColors?: Record<string, string>): string 
 const MARKER_PATH: Record<Exclude<Marker, 'none'>, { d: string; filled: 'stroke' | 'surface' | 'none'; w: number; h: number; refX: number }> = {
   triangleHollow: { d: 'M0,0 L12,6 L0,12 Z', filled: 'surface', w: 12, h: 12, refX: 12 },
   triangleHollowDot: { d: 'M0,0 L12,6 L0,12 Z M3.2,4.6 h2.2 v2.8 h-2.2 Z', filled: 'surface', w: 12, h: 12, refX: 12 },
-  diamondFilled: { d: 'M0,6 L7,1 L14,6 L7,11 Z', filled: 'stroke', w: 14, h: 12, refX: 0 },
-  diamondHollow: { d: 'M0,6 L7,1 L14,6 L7,11 Z', filled: 'surface', w: 14, h: 12, refX: 0 },
+  diamondFilled: { d: 'M0,6 L7,1 L14,6 L7,11 Z', filled: 'stroke', w: 14, h: 12, refX: 14 },
+  diamondHollow: { d: 'M0,6 L7,1 L14,6 L7,11 Z', filled: 'surface', w: 14, h: 12, refX: 14 },
   arrowFilled: { d: 'M0,1 L10,6 L0,11 Z', filled: 'stroke', w: 10, h: 12, refX: 10 },
   arrowOpen: { d: 'M0,1 L10,6 L0,11', filled: 'none', w: 10, h: 12, refX: 10 },
 };
@@ -81,7 +81,9 @@ function markerDefs(kinds: Set<string>, p: Palette, idPrefix: string): VNode[] {
       out.push(
         h('marker', {
           id: `${idPrefix}m-${kind}-${end}`, viewBox: `-1 -1 ${mp.w + 2} ${mp.h + 2}`, markerWidth: mp.w + 2, markerHeight: mp.h + 2,
-          refX: end === 's' ? (m.startsWith('diamond') ? 0 : mp.refX) : mp.refX, refY: 6,
+          // refX is the tip that touches the node; start markers are flipped (auto-start-reverse),
+          // so with the tip as reference every marker extends outward, never into the box
+          refX: mp.refX, refY: 6,
           orient: end === 's' ? 'auto-start-reverse' : 'auto', markerUnits: 'userSpaceOnUse',
         }, [
           h('path', {

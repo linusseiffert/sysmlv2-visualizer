@@ -106,6 +106,9 @@ export const G = {
 
 const lh = (size: number) => Math.round(size * G.lineHeight);
 
+/** Standard blocks are this much taller than their text. */
+export const BOX_HEIGHT_FACTOR = 1.2;
+
 export function nameText(n: VisibleNode): string {
   const short = n.shortName ? `<${n.shortName}> ` : '';
   const inh = n.inherited ? '^' : '';
@@ -236,7 +239,9 @@ export async function layoutGraph(g: VisibleGraph, opt: LayoutOptions, elk: ElkL
       en.children = children.map(build);
     } else {
       en.width = c.width;
-      en.height = c.height;
+      // blocks get 20 % extra height (text centred) so connector ends and markers on the
+      // border keep clear of the text
+      en.height = shapeOf(n) === 'box' ? Math.round(c.height * BOX_HEIGHT_FACTOR) : c.height;
       if (shapeOf(n) === 'control') {
         const cs = controlSize(n, down);
         en.width = cs.w;
@@ -246,7 +251,7 @@ export async function layoutGraph(g: VisibleGraph, opt: LayoutOptions, elk: ElkL
         en.labels = [{ id: `${n.id}$label`, text: ' ', width: c.width, height: c.height }];
         en.layoutOptions['elk.nodeLabels.placement'] = '[H_CENTER, V_CENTER, INSIDE]';
         en.layoutOptions['elk.nodeSize.constraints'] = '[NODE_LABELS, PORTS, PORT_LABELS, MINIMUM_SIZE]';
-        en.layoutOptions['elk.nodeSize.minimum'] = `(${c.width}, ${c.height})`;
+        en.layoutOptions['elk.nodeSize.minimum'] = `(${c.width}, ${en.height})`;
         en.layoutOptions['elk.nodeLabels.padding'] = '[top=2,left=4,bottom=2,right=4]';
       }
     }
@@ -391,7 +396,7 @@ export async function layoutGraph(g: VisibleGraph, opt: LayoutOptions, elk: ElkL
       nodesOut.push({
         id: en.id, x, y, w: en.width, h: en.height, node: n, container: (en.children?.length ?? 0) > 0, content,
         contentX: lab ? lab.x : (en.width - content.width) / 2,
-        contentY: lab ? lab.y : (en.children?.length && en.ports?.length ? PORT_BAND : 0),
+        contentY: lab ? lab.y : en.children?.length ? (en.ports?.length ? PORT_BAND : 0) : (en.height - content.height) / 2,
       });
       for (const p of en.ports ?? []) {
         const px = x + p.x;
