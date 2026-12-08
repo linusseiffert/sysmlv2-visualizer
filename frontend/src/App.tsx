@@ -79,6 +79,20 @@ function parseHash(): { project?: string; view?: string; root?: string } {
   return { project: project ? decodeURIComponent(project) : undefined, view: view || undefined, root: rest.length ? decodeURIComponent(rest.join('/')) : undefined };
 }
 
+/** Nearest containing element that can be opened, or the whole model at the top. */
+function parentOf(tree: TreeNode[], id: string): { id: string; name: string } {
+  const walk = (nodes: TreeNode[], parent: TreeNode | undefined): TreeNode | null | undefined => {
+    for (const n of nodes) {
+      if (n.id === id) return parent ?? null;
+      const r = walk(n.children, n.views.length ? n : parent);
+      if (r !== undefined) return r;
+    }
+    return undefined;
+  };
+  const p = walk(tree, undefined);
+  return p ? { id: p.id, name: `${p.keyword} ${p.name ?? p.id}` } : { id: '$project', name: 'Whole model' };
+}
+
 function findTree(tree: TreeNode[], id: string): TreeNode | undefined {
   for (const n of tree) {
     if (n.id === id) return n;
@@ -400,6 +414,22 @@ export function App() {
   }, [selected, diagram]);
 
   const rootNode = model && root !== '$project' ? findTree(model.tree, root) : undefined;
+  const up = model && root !== '$project' ? parentOf(model.tree, root) : null;
+  // the level above, always in the same view
+  const goUp = () => up && navigate(up.id, view);
+  const goUpRef = useRef(goUp);
+  goUpRef.current = goUp;
+  useEffect(() => {
+    // Backspace goes up a level, unless typing somewhere (editor, inputs)
+    const key = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement;
+      if (e.key !== 'Backspace' || e.altKey || e.ctrlKey || e.metaKey || t.closest('input, textarea, select, [contenteditable], .monaco-editor')) return;
+      e.preventDefault();
+      goUpRef.current();
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, []);
   // every view can be opened at every level: where the element has no such diagram itself, the
   // server returns an overview of the diagrams of the elements below it
   const views = VIEWS.map(([v]) => v);
@@ -449,6 +479,18 @@ export function App() {
             </button>
           ))}
         </div>
+        <button
+          className="icon-btn"
+          onClick={goUp}
+          disabled={!up}
+          title={up ? `Up to ${up.name} (Backspace)` : 'Already at the whole model'}
+          aria-label="Up one level"
+        >
+          <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+            <path d="M6 10.5V2M2.5 5.5 6 2l3.5 3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          Up
+        </button>
         <span className="title">
           {root === '$project' ? 'Whole model' : `${rootNode?.keyword ?? ''} ${rootNode?.name ?? root}`}
         </span>
