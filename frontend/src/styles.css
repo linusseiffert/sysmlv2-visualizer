@@ -180,3 +180,13 @@ select { background: var(--panel); border: 1px solid var(--line); border-radius:
 .link { border: none; padding: 0; color: var(--accent); background: none; }
 .link:hover { text-decoration: underline; }
 .icon-btn { display: inline-flex; align-items: center; gap: 5px; }
+
+/* panel visibility */
+.app.no-tree { grid-template-columns: 0 minmax(0, 1fr) 280px; }
+[hidden] { display: none !important; }
+.editor-wrap { display: contents; }
+.panel-toggles { display: flex; }
+.panel-toggles button { border-radius: 0; margin-left: -1px; }
+.panel-toggles button:first-child { border-radius: 5px 0 0 5px; }
+.panel-toggles button:last-child { border-radius: 0 5px 5px 0; }
+.panel-toggles button.active { background: var(--accent-bg); border-color: var(--accent); position: relative; z-index: 1; }

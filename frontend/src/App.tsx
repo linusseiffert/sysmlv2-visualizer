@@ -30,6 +30,8 @@ interface Prefs {
   lock: boolean;
   lanes: boolean;
   editorHeight: number;
+  showEditor: boolean;
+  showTree: boolean;
 }
 
 const DEFAULT_PREFS: Prefs = {
@@ -42,6 +44,8 @@ const DEFAULT_PREFS: Prefs = {
   lock: false,
   lanes: false,
   editorHeight: 300,
+  showEditor: true,
+  showTree: true,
 };
 
 function loadPrefs(): Prefs {
@@ -227,8 +231,11 @@ export function App() {
     [diagram, model],
   );
 
-  const revealSource = (s: Source | undefined) => {
-    if (s) setReveal({ file: s.file, offset: s.offset, length: s.length, seq: ++revealSeq.current });
+  /** Jump to the source text; explicit "show in editor" actions also open a hidden editor. */
+  const revealSource = (s: Source | undefined, open = false) => {
+    if (!s) return;
+    if (open && !prefs.showEditor) setPref('showEditor', true);
+    setReveal({ file: s.file, offset: s.offset, length: s.length, seq: ++revealSeq.current });
   };
 
   const onSelect = (sel: { elementId?: string } | null) => {
@@ -347,7 +354,7 @@ export function App() {
   };
 
   return (
-    <div className="app" style={{ ['--editor-h' as string]: `${prefs.editorHeight}px` }}>
+    <div className={`app${prefs.showTree ? '' : ' no-tree'}`} style={{ ['--editor-h' as string]: `${prefs.editorHeight}px` }}>
       <header className="topbar">
         <span className="brand">SysML v2 Visualizer</span>
         <select value={project ?? ''} onChange={(e) => setProject(e.target.value)} title="Project">
@@ -378,6 +385,14 @@ export function App() {
           </span>
         )}
         {layout && <span className="stats">{layout.nodes.length + layout.ports.length} elements · {layout.edges.length} connections · layout {layout.ms} ms</span>}
+        <div className="panel-toggles" role="group" aria-label="Panels">
+          <button className={prefs.showTree ? 'active' : ''} aria-pressed={prefs.showTree} onClick={() => setPref('showTree', !prefs.showTree)} title="Show or hide the model tree">
+            Tree
+          </button>
+          <button className={prefs.showEditor ? 'active' : ''} aria-pressed={prefs.showEditor} onClick={() => setPref('showEditor', !prefs.showEditor)} title="Show or hide the code editor">
+            Code
+          </button>
+        </div>
         <button onClick={exportSvg} disabled={!layout} title="Download SVG">SVG</button>
         <button onClick={exportPng} disabled={!layout} title="Download PNG">PNG</button>
         <button onClick={() => setPref('theme', prefs.theme === 'dark' ? 'light' : 'dark')} title="Toggle theme">
@@ -385,7 +400,7 @@ export function App() {
         </button>
       </header>
 
-      <aside className="left">{model ? <TreePanel tree={model.tree} selectedRoot={root} onOpen={openRoot} onReveal={(n) => revealSource(n.source)} /> : <div className="muted pad">Loading model…</div>}</aside>
+      <aside className="left" hidden={!prefs.showTree}>{model ? <TreePanel tree={model.tree} selectedRoot={root} onOpen={openRoot} onReveal={(n) => revealSource(n.source, true)} /> : <div className="muted pad">Loading model…</div>}</aside>
 
       <main className="center">
         <div className="toolbar">
@@ -456,8 +471,10 @@ export function App() {
             </div>
           )}
         </div>
-        <div className="resizer" onMouseDown={startResize} />
+        {/* hidden, not unmounted: open files, undo history and pending saves survive */}
+        <div className="resizer" onMouseDown={startResize} hidden={!prefs.showEditor} />
         {project && model && (
+          <div className="editor-wrap" hidden={!prefs.showEditor}>
           <EditorPanel
             project={project}
             files={model.files}
@@ -468,6 +485,7 @@ export function App() {
             onCursor={onCursor}
             onError={setError}
           />
+          </div>
         )}
       </main>
 
@@ -500,7 +518,7 @@ export function App() {
               {details.direction && <div><span className="muted">direction</span> {details.direction}</div>}
               {details.doc && <p className="doc">{details.doc}</p>}
               {details.source && (
-                <button className="link" onClick={() => revealSource(details.source)}>
+                <button className="link" onClick={() => revealSource(details.source, true)}>
                   {details.source.file}:{details.source.line}
                 </button>
               )}
