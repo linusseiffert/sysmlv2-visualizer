@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from './api.ts';
 
 interface Props {
-  onCreate: (name: string, link?: string) => Promise<void>;
+  onCreate: (name: string, link?: string, writable?: boolean) => Promise<void>;
   onClose: () => void;
 }
 
@@ -18,6 +18,7 @@ export function NewProjectDialog({ onCreate, onClose }: Props) {
   const [dir, setDir] = useState<{ path: string; dirs: string[]; files: string[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [writable, setWritable] = useState(false);
 
   useEffect(() => {
     api.linkInfo().then(setLink).catch(() => setLink({ enabled: false, root: '' }));
@@ -50,7 +51,7 @@ export function NewProjectDialog({ onCreate, onClose }: Props) {
     if (!canCreate) return;
     setBusy(true);
     try {
-      await onCreate(name, mode === 'link' ? dir!.path : undefined);
+      await onCreate(name, mode === 'link' ? dir!.path : undefined, mode === 'link' && writable);
     } catch (e) {
       setError((e as Error).message);
       setBusy(false);
@@ -82,7 +83,7 @@ export function NewProjectDialog({ onCreate, onClose }: Props) {
         {mode === 'link' && link?.enabled && (
           <>
             <p className="muted">
-              The files are read in place and shown read-only; edit them in your IDE and the diagrams update when you save. Folders below <code>{link.root}</code>:
+              The files are read in place; when you save them in your IDE the diagrams update. Folders below <code>{link.root}</code>:
             </p>
             <div className="crumbs">
               <button onClick={() => open('')}>{link.root || 'root'}</button>
@@ -111,6 +112,10 @@ export function NewProjectDialog({ onCreate, onClose }: Props) {
               ))}
               {dir && !dir.dirs.length && !dir.files.length && <div className="muted">Empty folder</div>}
             </div>
+            <label className="check-row" title="Can be changed later in the … menu">
+              <input type="checkbox" checked={writable} onChange={(e) => setWritable(e.target.checked)} />
+              Allow editing in the app (read-write): saves go directly into these files
+            </label>
             <p className="muted small">
               {dir?.path ? `${dir.files.length} SysML file${dir.files.length === 1 ? '' : 's'} here; files in sub-folders are included too.` : 'Open the folder you want to link.'}
             </p>

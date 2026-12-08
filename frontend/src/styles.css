@@ -229,3 +229,4 @@ select { background: var(--panel); border: 1px solid var(--line); border-radius:
 .actions .primary { background: var(--accent); color: #fff; border-color: var(--accent); }
 .actions .primary:disabled { opacity: 0.5; }
 .linked-badge { font-size: 11px; color: var(--ink-2); border: 1px solid var(--line); border-radius: 10px; padding: 1px 7px; white-space: nowrap; }
+.check-row { display: flex; align-items: center; gap: 6px; font-size: 12.5px; }

@@ -1,7 +1,13 @@
 import type { Diagram, ModelInfo } from '@sysmlviz/render';
 
-async function req<T>(method: string, url: string, body?: string, type = 'application/json'): Promise<T> {
-  const res = await fetch(url, { method, body, headers: body !== undefined ? { 'Content-Type': type } : undefined });
+export class HttpError extends Error {
+  constructor(message: string, public status: number) {
+    super(message);
+  }
+}
+
+async function req<T>(method: string, url: string, body?: string, type = 'application/json', extra: Record<string, string> = {}): Promise<T> {
+  const res = await fetch(url, { method, body, headers: { ...(body !== undefined ? { 'Content-Type': type } : {}), ...extra } });
   const text = await res.text();
   if (!res.ok) {
     let msg = text;
@@ -10,9 +16,19 @@ async function req<T>(method: string, url: string, body?: string, type = 'applic
     } catch {
       /* plain text */
     }
-    throw new Error(msg || `${res.status} ${res.statusText}`);
+    throw new HttpError(msg || `${res.status} ${res.statusText}`, res.status);
   }
   return (res.headers.get('Content-Type') ?? '').includes('json') ? (JSON.parse(text) as T) : (text as unknown as T);
+}
+
+/** Same hash as the server (FNV-1a over UTF-16 units + length) to detect concurrent edits. */
+export function textHash(text: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return `${(h >>> 0).toString(16)}:${text.length}`;
 }
 
 const p = (project: string) => `/api/projects/${encodeURIComponent(project)}`;
@@ -27,7 +43,9 @@ export const api = {
   hiddenProjects: () => req<string[]>('GET', '/api/hidden-projects'),
   setHidden: (project: string, hidden: boolean) =>
     req<{ projects: string[]; hidden: string[] }>('PUT', `${p(project)}/hidden`, JSON.stringify({ hidden })),
-  createProject: (name: string, link?: string) => req<{ name: string }>('POST', '/api/projects', JSON.stringify({ name, link })),
+  createProject: (name: string, link?: string, writable = false) =>
+    req<{ name: string }>('POST', '/api/projects', JSON.stringify({ name, link, writable })),
+  setWritable: (project: string, writable: boolean) => req<{ readOnly: boolean }>('PUT', `${p(project)}/link`, JSON.stringify({ writable })),
   removeProject: (project: string) => req<{ projects: string[]; hidden: string[] }>('DELETE', p(project)),
   version: (project: string) => req<{ version: number }>('GET', `${p(project)}/version`),
   linkInfo: () => req<{ enabled: boolean; root: string }>('GET', '/api/link'),
@@ -36,8 +54,9 @@ export const api = {
   diagram: (project: string, view: string, element: string) =>
     req<Diagram>('GET', `${p(project)}/diagram?view=${encodeURIComponent(view)}&element=${encodeURIComponent(element)}`),
   readFile: (project: string, file: string) => req<string>('GET', `${p(project)}/files/${f(file)}`),
-  writeFile: (project: string, file: string, content: string) =>
-    req<ModelInfo>('PUT', `${p(project)}/files/${f(file)}`, content, 'text/plain; charset=utf-8'),
+  /** {@code base}: hash of the text the edit started from; the server refuses (409) if the file changed since. */
+  writeFile: (project: string, file: string, content: string, base?: string) =>
+    req<ModelInfo>('PUT', `${p(project)}/files/${f(file)}`, content, 'text/plain; charset=utf-8', base ? { 'X-Base-Hash': base } : {}),
   deleteFile: (project: string, file: string) => req<ModelInfo>('DELETE', `${p(project)}/files/${f(file)}`),
   settings: (project: string) => req<ProjectSettings>('GET', `${p(project)}/settings`),
   saveSettings: (project: string, s: ProjectSettings) => req<unknown>('PUT', `${p(project)}/settings`, JSON.stringify(s, null, 2)),

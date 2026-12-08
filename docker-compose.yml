@@ -8,9 +8,11 @@ services:
       - sysml-data:/data
       # or mount a host folder with your projects (one sub-folder per project under ./projects):
       - ./data:/data
-      # folders below this one can be linked as read-only projects (New project > Link a folder);
-      # set SYSML_LINK_ROOT in a .env file next to this file, e.g. SYSML_LINK_ROOT=/home/me/models
-      - ${SYSML_LINK_ROOT:-./link}:/host:ro
+      # folders below this one can be linked as projects (New project > Link a folder); set
+      # SYSML_LINK_ROOT in a .env file next to this file, e.g. SYSML_LINK_ROOT=/home/me/models.
+      # Linked projects are read-only unless switched to read-write in the app; append :ro here
+      # to rule out writing altogether.
+      - ${SYSML_LINK_ROOT:-./link}:/host
     environment:
       LINK_ROOT_LABEL: ${SYSML_LINK_ROOT:-./link}
     restart: unless-stopped

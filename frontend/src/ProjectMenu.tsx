@@ -4,14 +4,17 @@ interface Props {
   project: string | undefined;
   /** The current project is a linked folder (can be removed without touching the files). */
   linked: boolean;
+  /** Linked project in read-only mode. */
+  readOnly: boolean;
   hidden: string[];
   onHide: (project: string) => void;
   onShow: (project: string) => void;
   onRemove: (project: string) => void;
+  onWritable: (project: string, writable: boolean) => void;
 }
 
 /** Project options: hide the current project from the list, show hidden ones again. */
-export function ProjectMenu({ project, linked, hidden, onHide, onShow, onRemove }: Props) {
+export function ProjectMenu({ project, linked, readOnly, hidden, onHide, onShow, onRemove, onWritable }: Props) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -49,6 +52,19 @@ export function ProjectMenu({ project, linked, hidden, onHide, onShow, onRemove 
           >
             Hide project “{project ?? '—'}”
           </button>
+          {linked && project && (
+            <button
+              role="menuitemcheckbox"
+              aria-checked={!readOnly}
+              onClick={() => {
+                setOpen(false);
+                onWritable(project, readOnly);
+              }}
+              title={readOnly ? 'Let the app save into the linked files' : 'Show the linked files read-only again'}
+            >
+              {readOnly ? '☐' : '☑'} Allow editing in the app (read-write)
+            </button>
+          )}
           {linked && project && (
             <button
               role="menuitem"

@@ -70,16 +70,20 @@ You can create projects and files in the UI, or mount a host folder by replacing
 
 **Edit in your IDE, view in the app (linked folders).** Instead of copying files into the data
 folder, a folder on your machine can be linked: the app reads its `.sysml`/`.kerml` files in place
-(including sub-folders), shows them read-only, and redraws the open diagram about a second after
-you save a file in your IDE. Choose the folder below which you want to link, in a `.env` file next
-to `docker-compose.yml`:
+(including sub-folders) and redraws the open diagram about a second after you save a file in your
+IDE. Choose the folder below which you want to link, in a `.env` file next to
+`docker-compose.yml`:
 
 ```sh
-SYSML_LINK_ROOT=/home/me/models     # mounted read-only into the container as /host
+SYSML_LINK_ROOT=/home/me/models     # mounted into the container as /host
 ```
 
-Then restart (`docker compose up -d`) and use **+ Project → Link a folder**. Removing a linked
-project (… menu) only removes the link. Anyone who can reach the port can read the model files
+Then restart (`docker compose up -d`) and use **+ Project → Link a folder**. A linked project is
+**read-only** by default; **Allow editing in the app** (in the dialog or the … menu) switches it to
+**read-write**, so the app's editor saves directly into your files (existing files are overwritten
+in place and keep their owner). If a file was also saved in the IDE meanwhile, the app does not
+overwrite it but reloads it. Append `:ro` to the mount in `docker-compose.yml` to rule out writing
+altogether. Removing a linked project (… menu) only removes the link. Anyone who can reach the port can read the model files
 below that folder; when running locally without Docker, set `LINK_ROOT` instead.
 
 **Configuration** (environment variables)
@@ -141,12 +145,13 @@ Main REST endpoints:
 |---|---|
 | `GET /api/projects` | List projects (without hidden ones) |
 | `GET /api/link`, `GET /api/link/browse?path=` | Linking enabled?; folders and model files below the link root |
-| `POST /api/projects` `{"name", "link"}` | Create a project (linked to a folder if `link` is given); `DELETE /api/projects/{p}` removes a linked project |
+| `POST /api/projects` `{"name", "link", "writable"}` | Create a project (linked to a folder if `link` is given); `DELETE /api/projects/{p}` removes a linked project |
+| `PUT /api/projects/{p}/link` `{"writable": true}` | Switch a linked project between read-only and read-write |
 | `GET /api/projects/{p}/version` | Model version; re-reads the files if they changed on disk (used for auto-refresh) |
 | `GET /api/hidden-projects`, `PUT /api/projects/{p}/hidden` `{"hidden": true}` | List hidden projects; hide or show a project (files are kept) |
 | `GET /api/projects/{p}/model` | Model tree, files and diagnostics |
 | `GET /api/projects/{p}/diagram?view=general\|interconnection\|action\|sequence\|case&element=<qualified name>` | Diagram graph as JSON |
-| `GET/PUT/DELETE /api/projects/{p}/files/{path}` | Read or write model files (a write re-parses the model) |
+| `GET/PUT/DELETE /api/projects/{p}/files/{path}` | Read or write model files (a write re-parses the model; header `X-Base-Hash` refuses the write with 409 if the file changed meanwhile) |
 | `POST /api/render?view=&element=` | Stateless: SysML text in, diagram JSON out |
 
 ## License

@@ -60,7 +60,8 @@ public final class Api {
       if (method.equals("POST")) {
         JsonObject body = JsonParser.parseString(body(ex)).getAsJsonObject();
         String name = body.get("name").getAsString();
-        if (body.has("link") && !body.get("link").isJsonNull()) store.createLinked(name, body.get("link").getAsString());
+        if (body.has("link") && !body.get("link").isJsonNull())
+          store.createLinked(name, body.get("link").getAsString(), body.has("writable") && body.get("writable").getAsBoolean());
         else store.create(name);
         json(ex, 201, Map.of("name", name));
         return;
@@ -92,6 +93,12 @@ public final class Api {
       json(ex, 200, Map.of("version", model.withProject(project, s -> s.version)));
       return;
     }
+    if (rest.equals("/link") && method.equals("PUT")) {
+      JsonObject b = JsonParser.parseString(body(ex)).getAsJsonObject();
+      store.setWritable(project, b.get("writable").getAsBoolean());
+      json(ex, 200, Map.of("readOnly", store.isReadOnly(project)));
+      return;
+    }
     if (rest.equals("/hidden") && method.equals("PUT")) {
       JsonObject b = JsonParser.parseString(body(ex)).getAsJsonObject();
       store.setHidden(project, b.get("hidden").getAsBoolean());
@@ -104,7 +111,15 @@ public final class Api {
       switch (method) {
         case "GET" -> text(ex, 200, store.read(project, rel));
         case "PUT" -> {
-          store.write(project, rel, body(ex));
+          // optimistic concurrency: the client names the text its edit is based on; if the file
+          // changed on disk since (e.g. saved in an IDE), the write is refused
+          String base = ex.getRequestHeaders().getFirst("X-Base-Hash");
+          String content = body(ex);
+          if (base != null && !base.isEmpty()) {
+            String cur = store.fileHash(project, rel);
+            if (cur != null && !cur.equals(base)) throw new HttpError(409, "file changed on disk: " + rel);
+          }
+          store.write(project, rel, content);
           json(ex, 200, model.reload(project, s -> modelInfo(s, false)));
         }
         case "DELETE" -> {
@@ -161,7 +176,7 @@ public final class Api {
     try {
       String link = store.linkOf(s.project);
       if (link != null) {
-        mi.readOnly = true;
+        mi.readOnly = store.isReadOnly(s.project);
         mi.linkedTo = linkLabel.isEmpty() ? link : linkLabel.replaceAll("/+$", "") + "/" + link;
       }
     } catch (java.io.IOException e) {

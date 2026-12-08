@@ -10,14 +10,15 @@ import java.util.stream.Stream;
 /**
  * Projects are folders of .sysml/.kerml files under {dataDir}/projects/{name}. A linked project
  * keeps only its settings there; its model files are read in place from a folder below the link
- * root (a host folder mounted into the container), never written.
+ * root (a host folder mounted into the container); the app writes there only if the project is
+ * switched to read-write.
  */
 public final class ProjectStore {
   private static final Pattern NAME = Pattern.compile("[A-Za-z0-9][A-Za-z0-9 _.-]{0,63}");
   public static final String SETTINGS = "project.json";
   /** Names of projects hidden from the project list (files stay on disk). */
   private static final String HIDDEN = ".hidden-projects.json";
-  /** In a linked project's folder: {"path": "<folder relative to the link root>"}. */
+  /** In a linked project's folder: {"path": "<folder relative to the link root>", "writable": bool}. */
   private static final String LINK = "link.json";
   private final Path root;
   /** Folder below which folders can be linked (null: linking disabled). */
@@ -72,19 +73,49 @@ public final class ProjectStore {
     return out;
   }
 
-  public void createLinked(String project, String rel) throws IOException {
+  public void createLinked(String project, String rel, boolean writable) throws IOException {
     Path target = linkTarget(rel);
+    if (writable) requireWritable(target);
     create(project);
+    saveLink(project, relativeToLinkRoot(target), writable);
+  }
+
+  private void saveLink(String project, String rel, boolean writable) throws IOException {
     com.google.gson.JsonObject o = new com.google.gson.JsonObject();
-    o.addProperty("path", relativeToLinkRoot(target));
+    o.addProperty("path", rel);
+    o.addProperty("writable", writable);
     Files.writeString(dir(project).resolve(LINK), o.toString(), StandardCharsets.UTF_8);
+  }
+
+  private com.google.gson.JsonObject link(String project) throws IOException {
+    Path f = existing(project).resolve(LINK);
+    if (!Files.isRegularFile(f)) return null;
+    return com.google.gson.JsonParser.parseString(Files.readString(f)).getAsJsonObject();
   }
 
   /** Folder of a linked project relative to the link root, or null for a normal project. */
   public String linkOf(String project) throws IOException {
-    Path f = existing(project).resolve(LINK);
-    if (!Files.isRegularFile(f)) return null;
-    return com.google.gson.JsonParser.parseString(Files.readString(f)).getAsJsonObject().get("path").getAsString();
+    var l = link(project);
+    return l == null ? null : l.get("path").getAsString();
+  }
+
+  /** True for a linked project in read-only mode (the default). */
+  public boolean isReadOnly(String project) throws IOException {
+    var l = link(project);
+    return l != null && !(l.has("writable") && l.get("writable").getAsBoolean());
+  }
+
+  /** Switches a linked project between read-only and read-write. */
+  public void setWritable(String project, boolean writable) throws IOException {
+    String rel = linkOf(project);
+    if (rel == null) throw new HttpError(400, "only linked projects have a read-only mode");
+    if (writable) requireWritable(modelDir(project));
+    saveLink(project, rel, writable);
+  }
+
+  private static void requireWritable(Path dir) {
+    if (!Files.isWritable(dir))
+      throw new HttpError(409, "the folder cannot be written (in Docker: mount the link root without :ro)");
   }
 
   public boolean isLinked(String project) throws IOException { return linkOf(project) != null; }
@@ -113,7 +144,8 @@ public final class ProjectStore {
   }
 
   private void writable(String project) throws IOException {
-    if (isLinked(project)) throw new HttpError(403, "linked projects are read-only: edit the files in your IDE");
+    if (isReadOnly(project))
+      throw new HttpError(403, "this linked project is read-only: edit the files in your IDE, or switch it to read-write");
   }
 
   /** Folders never searched for model files. */
@@ -221,10 +253,62 @@ public final class ProjectStore {
       p = file(project, rel);
       if (!isModelFile(p.getFileName().toString())) throw new HttpError(400, "only .sysml/.kerml files can be stored");
     }
+    if (!SETTINGS.equals(rel) && isLinked(project)) {
+      writeInPlace(p, content);
+      return;
+    }
     Files.createDirectories(p.getParent());
     Path tmp = p.resolveSibling(p.getFileName() + ".tmp");
     Files.writeString(tmp, content, StandardCharsets.UTF_8);
     Files.move(tmp, p, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+  }
+
+  /**
+   * Your own files: an existing file is overwritten in place (keeps owner, permissions and the
+   * file IDEs watch); a new one gets the owner of its folder (the container runs as root).
+   */
+  private static void writeInPlace(Path p, String content) throws IOException {
+    boolean existed = Files.exists(p);
+    if (!existed) mkdirsLikeParent(p.getParent());
+    Files.writeString(p, content, StandardCharsets.UTF_8);
+    if (!existed) ownLikeParent(p);
+  }
+
+  /** Creates missing folders, each owned like the folder it is created in. */
+  private static void mkdirsLikeParent(Path dir) throws IOException {
+    if (Files.isDirectory(dir)) return;
+    mkdirsLikeParent(dir.getParent());
+    Files.createDirectory(dir);
+    ownLikeParent(dir);
+  }
+
+  /** Gives a new file or folder the owner and group of its folder (the container runs as root). */
+  private static void ownLikeParent(Path p) {
+    try {
+      var parent = Files.readAttributes(p.getParent(), java.nio.file.attribute.PosixFileAttributes.class);
+      var view = Files.getFileAttributeView(p, java.nio.file.attribute.PosixFileAttributeView.class);
+      if (view == null) return;
+      view.setOwner(parent.owner());
+      view.setGroup(parent.group());
+    } catch (IOException | UnsupportedOperationException e) {
+      // not running as root or no POSIX attributes: keep the default owner
+    }
+  }
+
+  /** Hash of a file's text (FNV-1a over UTF-16 units, like the client) to detect concurrent edits. */
+  public static String textHash(String text) {
+    int h = 0x811c9dc5;
+    for (int i = 0; i < text.length(); i++) {
+      h ^= text.charAt(i);
+      h *= 0x01000193;
+    }
+    return Integer.toHexString(h) + ":" + text.length();
+  }
+
+  /** Current hash of a model file, or null if it does not exist. */
+  public String fileHash(String project, String rel) throws IOException {
+    Path p = file(project, rel);
+    return Files.isRegularFile(p) ? textHash(Files.readString(p, StandardCharsets.UTF_8)) : null;
   }
 
   public void delete(String project, String rel) throws IOException {
@@ -238,7 +322,8 @@ public final class ProjectStore {
     Path a = file(project, from), b = file(project, to);
     if (!isModelFile(b.getFileName().toString())) throw new HttpError(400, "target must be .sysml/.kerml");
     if (Files.exists(b)) throw new HttpError(409, "target exists");
-    Files.createDirectories(b.getParent());
+    if (isLinked(project)) mkdirsLikeParent(b.getParent());
+    else Files.createDirectories(b.getParent());
     Files.move(a, b);
   }
 

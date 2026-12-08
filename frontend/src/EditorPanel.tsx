@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Diagnostic, ModelInfo } from '@sysmlviz/render';
-import { api } from './api.ts';
+import { api, HttpError, textHash } from './api.ts';
 import { monaco, registerSysml } from './sysmlLanguage.ts';
 
 export interface RevealRequest {
@@ -38,6 +38,8 @@ export function EditorPanel({ project, files, readOnly, linkedTo, externalSeq, d
   const suppress = useRef(false);
   const cb = useRef({ onSaved, onCursor, onError });
   cb.current = { onSaved, onCursor, onError };
+  /** Per file: hash of the text on disk that the editor content is based on. */
+  const base = useRef(new Map<string, string>());
   const fileRef = useRef<string | null>(null);
   fileRef.current = file;
 
@@ -83,15 +85,9 @@ export function EditorPanel({ project, files, readOnly, linkedTo, externalSeq, d
         models.current.delete(f);
         continue;
       }
-      if (timer.current && fileRef.current === f) continue; // local edits win, they are saved next
-      api.readFile(project, f).then((text) => {
-        if (m.isDisposed() || m.getValue() === text) return;
-        const view = ed?.getModel() === m ? ed.saveViewState() : null;
-        suppress.current = true;
-        m.setValue(text);
-        suppress.current = false;
-        if (view) ed!.restoreViewState(view);
-      }).catch(() => {});
+      // pending local edits are saved next and then meet the conflict check
+      if (timer.current && fileRef.current === f) continue;
+      reload(f, m).catch(() => {});
     }
     if (fileRef.current && !files.includes(fileRef.current)) setFile(files[0] ?? null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -101,6 +97,7 @@ export function EditorPanel({ project, files, readOnly, linkedTo, externalSeq, d
   useEffect(() => {
     models.current.forEach((m) => m.dispose());
     models.current.clear();
+    base.current.clear();
     setFile(null);
   }, [project]);
 
@@ -108,13 +105,34 @@ export function EditorPanel({ project, files, readOnly, linkedTo, externalSeq, d
     if (!file && files.length) setFile(files[0]);
   }, [files, file]);
 
+  /** Replaces a model's text with the file on disk, keeping the view if it is open. */
+  const reload = async (f: string, m: monaco.editor.ITextModel) => {
+    const text = await api.readFile(project, f);
+    base.current.set(f, textHash(text));
+    if (m.isDisposed() || m.getValue() === text) return;
+    const ed = editor.current;
+    const view = ed?.getModel() === m ? ed.saveViewState() : null;
+    suppress.current = true;
+    m.setValue(text);
+    suppress.current = false;
+    if (view) ed!.restoreViewState(view);
+  };
+
   const save = async (f: string, m: monaco.editor.ITextModel) => {
     setSaving('saving');
+    const text = m.getValue();
     try {
-      const mi = await api.writeFile(project, f, m.getValue());
+      const mi = await api.writeFile(project, f, text, base.current.get(f));
+      base.current.set(f, textHash(text));
       cb.current.onSaved(mi);
     } catch (e) {
-      cb.current.onError(`Save failed: ${(e as Error).message}`);
+      if (e instanceof HttpError && e.status === 409) {
+        // changed on disk meanwhile (IDE): the disk version wins, the last edit here is dropped
+        window.clearTimeout(timer.current);
+        timer.current = undefined;
+        await reload(f, m).catch(() => {});
+        cb.current.onError(`${f} was changed outside the app at the same time; your last edit here was not saved and the file was reloaded.`);
+      } else cb.current.onError(`Save failed: ${(e as Error).message}`);
     } finally {
       setSaving(timer.current ? 'pending' : 'idle');
     }
@@ -124,6 +142,7 @@ export function EditorPanel({ project, files, readOnly, linkedTo, externalSeq, d
     let m = models.current.get(f);
     if (m) return m;
     const text = await api.readFile(project, f);
+    base.current.set(f, textHash(text));
     m = monaco.editor.createModel(text, 'sysml', monaco.Uri.parse(`inmemory://${encodeURIComponent(project)}/${f}`));
     m.onDidChangeContent(() => {
       if (suppress.current) return;
@@ -224,7 +243,7 @@ export function EditorPanel({ project, files, readOnly, linkedTo, externalSeq, d
         ))}
         {!readOnly && <button className="tab add" onClick={newFile} title="New file">+</button>}
         <span className="save-state" title={linkedTo}>
-          {readOnly ? 'Read-only · linked folder' : saving === 'saving' ? 'Saving…' : saving === 'pending' ? 'Editing…' : 'Saved'}
+          {readOnly ? 'Read-only · linked folder' : linkedTo && saving === 'idle' ? 'Saved to linked folder' : saving === 'saving' ? 'Saving…' : saving === 'pending' ? 'Editing…' : 'Saved'}
         </span>
       </div>
       <div className="editor-host" ref={host} />

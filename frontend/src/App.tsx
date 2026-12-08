@@ -370,11 +370,19 @@ export function App() {
   };
 
   const [newOpen, setNewOpen] = useState(false);
-  const createProject = async (name: string, link?: string) => {
-    await api.createProject(name, link); // errors are shown in the dialog
+  const createProject = async (name: string, link?: string, writable?: boolean) => {
+    await api.createProject(name, link, writable); // errors are shown in the dialog
     setProjects((p) => [...(p ?? []), name].sort());
     setProject(name);
     setNewOpen(false);
+  };
+  const setWritable = async (name: string, writable: boolean) => {
+    try {
+      await api.setWritable(name, writable);
+      if (name === project) setModel(await api.model(name));
+    } catch (e) {
+      setError((e as Error).message);
+    }
   };
   const removeProject = async (name: string) => {
     if (!window.confirm(`Remove the linked project "${name}"?\n\nOnly the link is removed; the folder and its files stay untouched.`)) return;
@@ -501,14 +509,16 @@ export function App() {
         <ProjectMenu
           project={project}
           linked={!!model?.linkedTo}
+          readOnly={!!model?.readOnly}
+          onWritable={setWritable}
           hidden={hiddenProjects}
           onHide={hideProject}
           onShow={showProject}
           onRemove={removeProject}
         />
         {model?.linkedTo && (
-          <span className="linked-badge" title={`Linked folder (read-only): ${model.linkedTo}`}>
-            linked
+          <span className="linked-badge" title={`Linked folder${model.readOnly ? ' (read-only)' : ' (read-write: the app saves into it)'}: ${model.linkedTo}`}>
+            linked · {model.readOnly ? 'read-only' : 'read-write'}
           </span>
         )}
         <button className="icon-btn" onClick={() => setNewOpen(true)} title="New project" aria-label="New project">
