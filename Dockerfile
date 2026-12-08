@@ -1,6 +1,10 @@
 # syntax=docker/dockerfile:1
+# Multi-platform: the build stages run on the build machine's own platform (their output, a JS
+# bundle and jars, runs anywhere); only the runtime stage is per target platform (amd64, arm64)
+# and it runs no commands, so cross-building needs no emulation.
+
 # --- frontend + render package -------------------------------------------------------
-FROM node:26-slim AS web
+FROM --platform=$BUILDPLATFORM node:26-slim AS web
 WORKDIR /src
 COPY package.json package-lock.json ./
 COPY render/package.json render/
@@ -11,7 +15,7 @@ COPY frontend frontend
 RUN npm run build
 
 # --- backend (plain javac against the OMG pilot implementation jar) -----------------
-FROM eclipse-temurin:21-jdk AS backend
+FROM --platform=$BUILDPLATFORM eclipse-temurin:21-jdk AS backend
 RUN apt-get update && apt-get install -y --no-install-recommends unzip curl && rm -rf /var/lib/apt/lists/*
 WORKDIR /src/backend
 ARG PILOT_RELEASE=2026-09.1
@@ -24,6 +28,10 @@ RUN ./build.sh
 
 # --- runtime ---------------------------------------------------------------------------
 FROM eclipse-temurin:21-jre
+LABEL org.opencontainers.image.title="sysmlv2-visualizer" \
+      org.opencontainers.image.description="Automatic diagrams for textual SysML v2 models" \
+      org.opencontainers.image.source="https://github.com/linusseiffert/sysmlv2-visualizer" \
+      org.opencontainers.image.licenses="GPL-3.0-or-later"
 WORKDIR /app
 COPY --from=backend /src/backend/vendor/pilot.jar /src/backend/vendor/PILOT-LICENSE vendor/
 COPY --from=backend /src/backend/vendor/sysml.library vendor/sysml.library

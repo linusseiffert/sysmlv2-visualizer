@@ -58,10 +58,22 @@ and generates diagrams in a notation close to the SysML v2 standard. Nothing has
 **Requirements**
 
 - Docker with Docker Compose
-- Internet access during the build: it downloads npm packages and the Pilot Implementation release from GitHub
 - About 1 GB of RAM for the running container
+- x86-64 (`linux/amd64`) or 64-bit ARM (`linux/arm64`, e.g. Apple Silicon, Raspberry Pi 4/5)
 
-### 1. Build the image
+### 1. Get the image
+
+**Published image (recommended).** Each release is published on the GitHub Container Registry
+for amd64 and arm64; no login is needed:
+
+```sh
+docker pull ghcr.io/linusseiffert/sysmlv2-visualizer:latest
+```
+
+Tags: `latest`, a release such as `1.0.0`, or `1.0` for the newest `1.0.x`.
+
+**Or build it yourself** (needs internet access during the build for npm packages and the
+Pilot Implementation release):
 
 ```sh
 git clone https://github.com/linusseiffert/sysmlv2-visualizer.git
@@ -69,7 +81,7 @@ cd sysmlv2-visualizer
 docker build -t sysmlviz:latest .
 ```
 
-The image is built locally; it contains no models. To update later: `git pull` and run the same
+The image contains no models. To update a self-built image: `git pull`, run the same
 `docker build` again, then restart the container (step 2).
 
 ### 2. Run it with a compose file
@@ -80,7 +92,7 @@ Save this as `docker-compose.yml` in a folder of your choice:
 ```yaml
 services:
   sysmlviz:
-    image: sysmlviz:latest
+    image: ghcr.io/linusseiffert/sysmlv2-visualizer:latest   # or sysmlviz:latest if built yourself
     container_name: sysmlviz
     ports:
       # "<host port>:8080": change only the left number to use another port on your machine,
@@ -98,7 +110,8 @@ services:
 Then, in that folder:
 
 ```sh
-docker compose up -d          # start (also after a new docker build: recreates the container)
+docker compose up -d          # start
+docker compose pull && docker compose up -d   # update to the newest published image
 docker compose logs -f        # server log
 docker compose down           # stop
 ```
@@ -109,6 +122,8 @@ once and does not come back (delete `data/projects/.examples-seeded` to get it a
 
 Relative paths in a compose file are resolved against the folder the file is in, so you can also
 start it from anywhere with `docker compose -f /path/to/docker-compose.yml up -d`.
+
+After building the image yourself, `docker compose up -d` recreates the container with it.
 
 **Using the compose file in the repository instead.** `docker-compose.yml` in the repository builds
 the image and starts it in one step: `docker compose up --build -d`. It uses `./data` of the
@@ -178,6 +193,13 @@ npm run typecheck           # TypeScript checks for render + frontend
 npm test                    # unit and layout-quality tests of the render engine (vitest)
 npm run build               # production build of the frontend (frontend/dist)
 node render/scripts/render-url.ts <project> <view> <elementId> out.svg   # render a diagram to SVG from the CLI
+```
+
+**Releasing** (maintainers): pushing a version tag builds the image for amd64 and arm64, publishes
+it to ghcr.io with a build provenance attestation and smoke-tests it on both architectures:
+
+```sh
+git tag v1.2.3 && git push origin v1.2.3     # -> :1.2.3, :1.2, :latest
 ```
 
 ## Architecture
