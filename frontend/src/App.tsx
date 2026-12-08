@@ -7,6 +7,7 @@ import { api, type ProjectSettings } from './api.ts';
 import { elk } from './elk.ts';
 import { DiagramView } from './DiagramView.tsx';
 import { LegendPanel } from './LegendPanel.tsx';
+import { ProjectMenu } from './ProjectMenu';
 import { TreePanel } from './TreePanel.tsx';
 import { EditorPanel, type RevealRequest } from './EditorPanel.tsx';
 
@@ -98,7 +99,8 @@ export function App() {
   }, [prefs.theme]);
 
   const initial = useMemo(parseHash, []);
-  const [projects, setProjects] = useState<string[]>([]);
+  const [projects, setProjects] = useState<string[] | null>(null);
+  const [hiddenProjects, setHiddenProjects] = useState<string[]>([]);
   const [project, setProject] = useState<string | undefined>(initial.project);
   const [model, setModel] = useState<ModelInfo | null>(null);
   const [settings, setSettings] = useState<ProjectSettings>({});
@@ -122,6 +124,7 @@ export function App() {
       setProjects(ps);
       setProject((cur) => (cur && ps.includes(cur) ? cur : ps[0]));
     }).catch((e) => setError(e.message));
+    api.hiddenProjects().then(setHiddenProjects).catch(() => setHiddenProjects([]));
   }, []);
 
   useEffect(() => {
@@ -315,7 +318,30 @@ export function App() {
     if (!name) return;
     try {
       await api.createProject(name);
-      setProjects((p) => [...p, name].sort());
+      setProjects((p) => [...(p ?? []), name].sort());
+      setProject(name);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+
+  /** Hide/show only changes the list; the files stay on the server. */
+  const hideProject = async (name: string) => {
+    if (!window.confirm(`Hide project "${name}"?\n\nIts files stay on the server. You can show it again from the project options menu.`)) return;
+    try {
+      const r = await api.setHidden(name, true);
+      setProjects(r.projects);
+      setHiddenProjects(r.hidden);
+      if (project === name) setProject(r.projects[0]);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+  const showProject = async (name: string) => {
+    try {
+      const r = await api.setHidden(name, false);
+      setProjects(r.projects);
+      setHiddenProjects(r.hidden);
       setProject(name);
     } catch (e) {
       setError((e as Error).message);
@@ -358,10 +384,12 @@ export function App() {
       <header className="topbar">
         <span className="brand">SysML v2 Visualizer</span>
         <select value={project ?? ''} onChange={(e) => setProject(e.target.value)} title="Project">
-          {projects.map((p) => (
+          {projects?.length === 0 && <option value="">(no projects)</option>}
+          {(projects ?? []).map((p) => (
             <option key={p}>{p}</option>
           ))}
         </select>
+        <ProjectMenu project={project} hidden={hiddenProjects} onHide={hideProject} onShow={showProject} />
         <button className="icon-btn" onClick={newProject} title="New project" aria-label="New project">
           <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
             <path d="M6 1.5v9M1.5 6h9" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
@@ -400,7 +428,7 @@ export function App() {
         </button>
       </header>
 
-      <aside className="left" hidden={!prefs.showTree}>{model ? <TreePanel tree={model.tree} selectedRoot={root} onOpen={openRoot} onReveal={(n) => revealSource(n.source, true)} /> : <div className="muted pad">Loading model…</div>}</aside>
+      <aside className="left" hidden={!prefs.showTree}>{model ? <TreePanel tree={model.tree} selectedRoot={root} onOpen={openRoot} onReveal={(n) => revealSource(n.source, true)} /> : <div className="muted pad">{projects?.length === 0 ? 'No projects. Create one with “+ Project” or show a hidden one from the “…” menu.' : 'Loading model…'}</div>}</aside>
 
       <main className="center">
         <div className="toolbar">

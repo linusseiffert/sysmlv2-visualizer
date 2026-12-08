@@ -50,7 +50,7 @@ public final class Api {
     String method = ex.getRequestMethod();
     if (path.equals("/api/health")) { json(ex, 200, Map.of("status", "ok")); return; }
     if (path.equals("/api/projects")) {
-      if (method.equals("GET")) { json(ex, 200, store.projects()); return; }
+      if (method.equals("GET")) { json(ex, 200, store.visibleProjects()); return; }
       if (method.equals("POST")) {
         JsonObject body = JsonParser.parseString(body(ex)).getAsJsonObject();
         store.create(body.get("name").getAsString());
@@ -58,6 +58,7 @@ public final class Api {
         return;
       }
     }
+    if (path.equals("/api/hidden-projects") && method.equals("GET")) { json(ex, 200, store.hidden()); return; }
     if (path.equals("/api/render") && method.equals("POST")) { render(ex); return; }
 
     Matcher m = PROJECT.matcher(path);
@@ -65,6 +66,12 @@ public final class Api {
     String project = decode(m.group(1));
     String rest = m.group(2) == null ? "" : m.group(2);
 
+    if (rest.equals("/hidden") && method.equals("PUT")) {
+      JsonObject b = JsonParser.parseString(body(ex)).getAsJsonObject();
+      store.setHidden(project, b.get("hidden").getAsBoolean());
+      json(ex, 200, Map.of("projects", store.visibleProjects(), "hidden", store.hidden()));
+      return;
+    }
     if (rest.equals("/files") && method.equals("GET")) { json(ex, 200, store.files(project)); return; }
     if (rest.startsWith("/files/")) {
       String rel = decode(rest.substring("/files/".length()));

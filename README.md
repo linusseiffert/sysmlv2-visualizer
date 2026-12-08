@@ -122,9 +122,10 @@ Main REST endpoints:
 
 | Method and path | Purpose |
 |---|---|
-| `GET /api/projects` | List projects |
+| `GET /api/projects` | List projects (without hidden ones) |
+| `GET /api/hidden-projects`, `PUT /api/projects/{p}/hidden` `{"hidden": true}` | List hidden projects; hide or show a project (files are kept) |
 | `GET /api/projects/{p}/model` | Model tree, files and diagnostics |
-| `GET /api/projects/{p}/diagram?view=general\|interconnection&element=<qualified name>` | Diagram graph as JSON |
+| `GET /api/projects/{p}/diagram?view=general\|interconnection\|action\|sequence\|case&element=<qualified name>` | Diagram graph as JSON |
 | `GET/PUT/DELETE /api/projects/{p}/files/{path}` | Read or write model files (a write re-parses the model) |
 | `POST /api/render?view=&element=` | Stateless: SysML text in, diagram JSON out |
 

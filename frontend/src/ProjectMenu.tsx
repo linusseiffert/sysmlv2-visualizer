@@ -1,0 +1,68 @@
+import { useEffect, useRef, useState } from 'react';
+
+interface Props {
+  project: string | undefined;
+  hidden: string[];
+  onHide: (project: string) => void;
+  onShow: (project: string) => void;
+}
+
+/** Project options: hide the current project from the list, show hidden ones again. */
+export function ProjectMenu({ project, hidden, onHide, onShow }: Props) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent | KeyboardEvent) => {
+      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    window.addEventListener('mousedown', close);
+    window.addEventListener('keydown', close);
+    return () => {
+      window.removeEventListener('mousedown', close);
+      window.removeEventListener('keydown', close);
+    };
+  }, [open]);
+
+  return (
+    <div className="menu" ref={ref}>
+      <button className="icon-btn" onClick={() => setOpen((o) => !o)} title="Project options" aria-label="Project options" aria-expanded={open}>
+        <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+          <circle cx="2" cy="6" r="1.2" fill="currentColor" />
+          <circle cx="6" cy="6" r="1.2" fill="currentColor" />
+          <circle cx="10" cy="6" r="1.2" fill="currentColor" />
+        </svg>
+      </button>
+      {open && (
+        <div className="menu-pop" role="menu">
+          <button
+            role="menuitem"
+            disabled={!project}
+            onClick={() => {
+              setOpen(false);
+              if (project) onHide(project);
+            }}
+          >
+            Hide project “{project ?? '—'}”
+          </button>
+          <div className="menu-head">Hidden projects</div>
+          {hidden.length === 0 && <div className="menu-note">None</div>}
+          {hidden.map((h) => (
+            <button
+              key={h}
+              role="menuitem"
+              onClick={() => {
+                setOpen(false);
+                onShow(h);
+              }}
+              title={`Show ${h} in the project list again`}
+            >
+              Show “{h}”
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

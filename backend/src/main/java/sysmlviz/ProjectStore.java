@@ -11,6 +11,8 @@ import java.util.stream.Stream;
 public final class ProjectStore {
   private static final Pattern NAME = Pattern.compile("[A-Za-z0-9][A-Za-z0-9 _.-]{0,63}");
   public static final String SETTINGS = "project.json";
+  /** Names of projects hidden from the project list (files stay on disk). */
+  private static final String HIDDEN = ".hidden-projects.json";
   private final Path root;
 
   public ProjectStore(Path dataDir) throws IOException {
@@ -24,6 +26,37 @@ public final class ProjectStore {
     try (Stream<Path> s = Files.list(root)) {
       return s.filter(Files::isDirectory).map(p -> p.getFileName().toString()).sorted().toList();
     }
+  }
+
+  /** Projects shown in the UI: all except the hidden ones. */
+  public List<String> visibleProjects() throws IOException {
+    Set<String> h = new HashSet<>(hidden());
+    return projects().stream().filter(p -> !h.contains(p)).toList();
+  }
+
+  /** Hidden projects that still exist, sorted. */
+  public synchronized List<String> hidden() throws IOException {
+    Path f = root.resolve(HIDDEN);
+    if (!Files.isRegularFile(f)) return List.of();
+    Set<String> all = new HashSet<>(projects());
+    List<String> out = new ArrayList<>();
+    for (var e : com.google.gson.JsonParser.parseString(Files.readString(f)).getAsJsonArray()) {
+      String n = e.getAsString();
+      if (all.contains(n) && !out.contains(n)) out.add(n);
+    }
+    Collections.sort(out);
+    return out;
+  }
+
+  public synchronized void setHidden(String project, boolean hide) throws IOException {
+    existing(project);
+    TreeSet<String> h = new TreeSet<>(hidden());
+    if (hide) h.add(project); else h.remove(project);
+    com.google.gson.JsonArray a = new com.google.gson.JsonArray();
+    h.forEach(a::add);
+    Path f = root.resolve(HIDDEN), tmp = root.resolve(HIDDEN + ".tmp");
+    Files.writeString(tmp, a.toString(), StandardCharsets.UTF_8);
+    Files.move(tmp, f, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
   }
 
   public Path dir(String project) {
@@ -41,7 +74,8 @@ public final class ProjectStore {
 
   public void create(String project) throws IOException {
     Path p = dir(project);
-    if (Files.exists(p)) throw new HttpError(409, "project exists: " + project);
+    if (Files.exists(p))
+      throw new HttpError(409, (hidden().contains(project) ? "a hidden project has this name: " : "project exists: ") + project);
     Files.createDirectories(p);
   }
 
@@ -113,6 +147,7 @@ public final class ProjectStore {
     return Files.isRegularFile(p) ? Files.readString(p) : "{}";
   }
 
+  /** Copies the examples into a data dir without projects; hidden projects count, so they never come back. */
   public void seedIfEmpty(Path examplesDir) throws IOException {
     if (examplesDir == null || !Files.isDirectory(examplesDir) || !projects().isEmpty()) return;
     try (Stream<Path> s = Files.list(examplesDir)) {

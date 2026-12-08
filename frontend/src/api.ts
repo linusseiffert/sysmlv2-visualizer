@@ -24,6 +24,9 @@ export interface ProjectSettings {
 
 export const api = {
   projects: () => req<string[]>('GET', '/api/projects'),
+  hiddenProjects: () => req<string[]>('GET', '/api/hidden-projects'),
+  setHidden: (project: string, hidden: boolean) =>
+    req<{ projects: string[]; hidden: string[] }>('PUT', `${p(project)}/hidden`, JSON.stringify({ hidden })),
   createProject: (name: string) => req<{ name: string }>('POST', '/api/projects', JSON.stringify({ name })),
   model: (project: string) => req<ModelInfo>('GET', `${p(project)}/model`),
   diagram: (project: string, view: string, element: string) =>
