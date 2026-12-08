@@ -4,7 +4,7 @@
 import type { LaidOut, LEdge, LNode, LPort, Pt } from './layout.ts';
 import { G } from './layout.ts';
 import { edgeStyle, EDGE_STYLES, type Marker, type Theme } from './styles.ts';
-import { FONT_FAMILY } from './text.ts';
+import { FONT_FAMILY, textWidth } from './text.ts';
 
 export interface VNode {
   tag: string;
@@ -160,6 +160,12 @@ function renderEdge(e: LEdge, p: Palette, o: RenderOptions, idPrefix: string, ro
 
 // ------------------------------------------------------------------ nodes
 
+/** Package name tab: wide enough for the bold name plus padding. */
+function packageTabWidth(n: LNode): number {
+  const name = n.content.header[n.content.header.length - 1];
+  return Math.min(n.w, Math.max(60, textWidth(name?.text ?? '', name?.size ?? G.nameSize, true) + 16));
+}
+
 function renderNode(n: LNode, p: Palette, o: RenderOptions): VNode {
   const v = n.node;
   const c = n.content;
@@ -169,7 +175,7 @@ function renderNode(n: LNode, p: Palette, o: RenderOptions): VNode {
   const sw = hl ? 2.5 : 1.2;
   const isPkg = v.kind === 'package';
   if (isPkg) {
-    const tabW = Math.min(n.w, Math.max(60, c.width * 0.6));
+    const tabW = packageTabWidth(n);
     parts.push(
       h('path', {
         class: 'box', d: `M0,${G.tabHeight} V0 H${r1(tabW)} V${G.tabHeight} H${r1(n.w)} V${r1(n.h)} H0 Z M0,${G.tabHeight} H${r1(tabW)}`,
@@ -229,7 +235,8 @@ function renderNode(n: LNode, p: Palette, o: RenderOptions): VNode {
     );
   else if (v.childCount > 0 && isPkg)
     parts.push(
-      h('g', { class: 'toggle', 'data-toggle': v.id, transform: `translate(${r1(Math.min(n.w, Math.max(60, c.width * 0.6)) - 16)},3)` }, [
+      // right of the name tab, so it never covers the package name
+      h('g', { class: 'toggle', 'data-toggle': v.id, transform: `translate(${r1(Math.min(n.w - 14, packageTabWidth(n) + 4))},3)` }, [
         h('rect', { width: 12, height: 12, rx: 2, fill: p.surface, stroke: p.ink2, 'stroke-width': 0.8 }),
         h('path', { d: v.collapsed ? 'M3,6 H9 M6,3 V9' : 'M3,6 H9', stroke: p.ink, 'stroke-width': 1.3 }),
       ]),

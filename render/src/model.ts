@@ -93,3 +93,8 @@ export interface ModelInfo {
   parseMs: number;
   validateMs: number;
 }
+
+/** Port usages are drawn on their owner's border; port definitions are ordinary boxes. */
+export function isPort(n: Pick<DiagramNode, 'kind' | 'definition'>): boolean {
+  return n.kind === 'port' && !n.definition;
+}

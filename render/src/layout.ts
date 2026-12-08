@@ -3,6 +3,7 @@
 import type { VisibleEdge, VisibleGraph, VisibleNode } from './filter.ts';
 import { edgeStyle } from './styles.ts';
 import { textWidth } from './text.ts';
+import { isPort } from './model.ts';
 
 export type Routing = 'orthogonal' | 'splines' | 'polyline';
 
@@ -164,8 +165,8 @@ export async function layoutGraph(g: VisibleGraph, opt: LayoutOptions, elk: ElkL
   const build = (n: VisibleNode): any => {
     const c = measure(n);
     contents.set(n.id, c);
-    const children = (kids.get(n.id) ?? []).filter((k) => k.kind !== 'port');
-    const ports = (kids.get(n.id) ?? []).filter((k) => k.kind === 'port');
+    const children = (kids.get(n.id) ?? []).filter((k) => !isPort(k));
+    const ports = (kids.get(n.id) ?? []).filter((k) => isPort(k));
     const isContainer = children.length > 0;
     const en: any = { id: n.id, labels: [], ports: [], children: [], edges: [], layoutOptions: {} as Record<string, string> };
     if (isContainer) {
@@ -233,7 +234,7 @@ export async function layoutGraph(g: VisibleGraph, opt: LayoutOptions, elk: ElkL
       'elk.layered.edgeLabels.centerLabelPlacementStrategy': 'MEDIAN_LAYER',
       'elk.padding': '[top=20,left=20,bottom=20,right=20]',
     },
-    children: (kids.get(undefined) ?? []).filter((k) => k.kind !== 'port').map(build),
+    children: (kids.get(undefined) ?? []).filter((k) => !isPort(k)).map(build),
     edges: [],
   };
   Object.assign(root.layoutOptions, opt.elk ?? {});
@@ -241,7 +242,7 @@ export async function layoutGraph(g: VisibleGraph, opt: LayoutOptions, elk: ElkL
   // edge containment: lowest common ancestor of the endpoints' owning nodes
   const ownerOf = (id: string) => {
     const n = byId.get(id)!;
-    return n.kind === 'port' ? n.parent! : n.id;
+    return isPort(n) ? n.parent! : n.id;
   };
   const chain = (id: string | undefined): string[] => {
     const out: string[] = [];
@@ -369,7 +370,7 @@ export function reuseLayout(prev: LaidOut, g: VisibleGraph, opt: LayoutOptions):
   const outPorts: LPort[] = [];
   const outEdges: LEdge[] = [];
   for (const n of g.nodes) {
-    if (n.kind === 'port') {
+    if (isPort(n)) {
       const p = ports.get(n.id);
       if (!p) return null;
       outPorts.push({ ...p, node: n });

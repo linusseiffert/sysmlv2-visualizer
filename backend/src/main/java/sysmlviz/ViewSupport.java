@@ -36,7 +36,7 @@ abstract class ViewSupport {
       n.type = Sysml.typeName(f, isProject);
       n.multiplicity = Sysml.multiplicity(f);
     }
-    if (e instanceof Usage u) n.reference = u.isReference() && !(u instanceof PortUsage);
+    if (e instanceof Usage u) n.reference = Sysml.isReference(u);
     if (e instanceof PortUsage p) {
       n.conjugated = Sysml.isConjugated(p);
       n.direction = Sysml.portDirection(p);

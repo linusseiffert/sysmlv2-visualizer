@@ -61,6 +61,17 @@ public final class Sysml {
   // ---------------------------------------------------------------- classification
 
   /** Textual keyword as written in SysML (e.g. "part def", "port", "flow"). */
+  /**
+   * True for usages that are referential in the model: an explicit "ref" or a non-composite feature
+   * of a type. The pilot also reports package-level usages (no owning type) as non-composite, but
+   * those are top-level parts, not references. Ports and attributes are never drawn as references.
+   */
+  public static boolean isReference(Usage u) {
+    if (u instanceof PortUsage || u instanceof AttributeUsage) return false;
+    if (u instanceof ReferenceUsage) return true;
+    return u.getOwningType() != null && !u.isComposite();
+  }
+
   public static String keyword(Element e) {
     String c = e.eClass().getName();
     switch (c) {

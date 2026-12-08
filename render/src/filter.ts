@@ -2,6 +2,7 @@
 // composition. Pure and fast (no layout), so toggles respond immediately.
 
 import type { Compartment, Diagram, DiagramEdge, DiagramNode } from './model.ts';
+import { isPort } from './model.ts';
 
 export interface FilterOptions {
   /** Maximum depth shown (nodes with depth > maxDepth are hidden). */
@@ -92,14 +93,14 @@ export function filterDiagram(d: Diagram, opt: FilterOptions): VisibleGraph {
     const seen = new Set<string>();
     while (cur && !visible(cur.id) && !seen.has(cur.id)) {
       seen.add(cur.id);
-      const next = cur.kind === 'port' ? (cur.parent ?? cur.treeParent) : (cur.treeParent ?? cur.parent);
+      const next = isPort(cur) ? (cur.parent ?? cur.treeParent) : (cur.treeParent ?? cur.parent);
       cur = next ? byId.get(next) : undefined;
     }
     return cur && visible(cur.id) ? cur.id : undefined;
   };
   const owner = (id: string) => {
     const n = byId.get(id);
-    return n && n.kind === 'port' ? n.parent : id;
+    return n && isPort(n) ? n.parent : id;
   };
   const isAncestor = (anc: string, id: string): boolean => {
     let cur: string | undefined = byId.get(id)?.parent;

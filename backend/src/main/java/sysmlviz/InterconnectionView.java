@@ -48,7 +48,7 @@ public final class InterconnectionView extends ViewSupport {
         cn.inherited = inherited;
         cn.container = true;
         compartments(cn, f);
-        if (f instanceof Usage u && u.isReference()) {
+        if (f instanceof Usage u && Sysml.isReference(u)) {
           // references are not composite: show their boundary (ports) but not their insides
           cn.reference = true;
           Set<Type> refOwn = ownTypes(f);
