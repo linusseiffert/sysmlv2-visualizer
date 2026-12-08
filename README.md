@@ -196,7 +196,9 @@ node render/scripts/render-url.ts <project> <view> <elementId> out.svg   # rende
 ```
 
 **Releasing** (maintainers): pushing a version tag builds the image for amd64 and arm64, publishes
-it to ghcr.io with a build provenance attestation and smoke-tests it on both architectures:
+it to ghcr.io with a build provenance attestation (stored by GitHub; check it with
+`gh attestation verify oci://ghcr.io/linusseiffert/sysmlv2-visualizer:<tag> --owner linusseiffert`)
+and smoke-tests it on both architectures:
 
 ```sh
 git tag v1.2.3 && git push origin v1.2.3     # -> :1.2.3, :1.2, :latest

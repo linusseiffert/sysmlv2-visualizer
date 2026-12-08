@@ -55,7 +55,9 @@ jobs:
         with:
           subject-name: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           subject-digest: ${{ steps.push.outputs.digest }}
-          push-to-registry: true
+          # kept in GitHub's attestation store only (no extra sha256-... tag in the registry);
+          # verify with: gh attestation verify oci://ghcr.io/<owner>/<repo>:<tag> --owner <owner>
+          push-to-registry: false
 
   smoke-test:
     name: Smoke test (${{ matrix.arch }})
