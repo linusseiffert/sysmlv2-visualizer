@@ -1,0 +1,14 @@
+services:
+  sysmlviz:
+    build: .
+    image: sysmlviz:latest
+    ports:
+      - "8080:8080"
+    volumes:
+      - sysml-data:/data
+      # or mount a host folder with your projects (one sub-folder per project under ./projects):
+      - ./data:/data
+    restart: unless-stopped
+
+volumes:
+  sysml-data:

@@ -1,0 +1,15 @@
+{
+  "name": "sysmlv2-visualizer",
+  "private": true,
+  "type": "module",
+  "workspaces": ["render", "frontend"],
+  "scripts": {
+    "dev": "npm -w frontend run dev",
+    "build": "npm -w frontend run build",
+    "test": "npm -w render test",
+    "typecheck": "tsc -p render && tsc -p frontend"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2"
+  }
+}

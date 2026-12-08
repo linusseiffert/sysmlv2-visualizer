@@ -1,0 +1,38 @@
+# syntax=docker/dockerfile:1
+# --- frontend + render package -------------------------------------------------------
+FROM node:26-slim AS web
+WORKDIR /src
+COPY package.json package-lock.json ./
+COPY render/package.json render/
+COPY frontend/package.json frontend/
+RUN npm ci --no-audit --no-fund
+COPY render render
+COPY frontend frontend
+RUN npm run build
+
+# --- backend (plain javac against the OMG pilot implementation jar) -----------------
+FROM eclipse-temurin:21-jdk AS backend
+RUN apt-get update && apt-get install -y --no-install-recommends unzip curl && rm -rf /var/lib/apt/lists/*
+WORKDIR /src/backend
+ARG PILOT_RELEASE=2026-09.1
+ARG PILOT_KERNEL_VERSION=0.63.1
+COPY backend/fetch-pilot.sh ./
+RUN PILOT_RELEASE=$PILOT_RELEASE PILOT_KERNEL_VERSION=$PILOT_KERNEL_VERSION ./fetch-pilot.sh
+COPY backend/build.sh ./
+COPY backend/src src
+RUN ./build.sh
+
+# --- runtime ---------------------------------------------------------------------------
+FROM eclipse-temurin:21-jre
+WORKDIR /app
+COPY --from=backend /src/backend/vendor/pilot.jar /src/backend/vendor/PILOT-LICENSE vendor/
+COPY --from=backend /src/backend/vendor/sysml.library vendor/sysml.library
+COPY --from=backend /src/backend/build/sysmlviz.jar ./
+COPY --from=web /src/frontend/dist static
+COPY examples examples
+ENV PORT=8080 DATA_DIR=/data SYSML_LIBRARY=/app/vendor/sysml.library STATIC_DIR=/app/static EXAMPLES_DIR=/app/examples \
+    JAVA_TOOL_OPTIONS="-Xss8m -XX:MaxRAMPercentage=75"
+VOLUME /data
+EXPOSE 8080
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s CMD curl -fs localhost:8080/api/health || exit 1
+CMD ["java", "-cp", "/app/sysmlviz.jar:/app/vendor/pilot.jar", "sysmlviz.Main"]

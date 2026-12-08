@@ -1,0 +1,95 @@
+// Wire format of the backend (mirrors backend/src/main/java/sysmlviz/Dto.java).
+
+export interface Source {
+  file: string;
+  offset: number;
+  length: number;
+  line: number;
+}
+
+export interface Line {
+  text: string;
+  elementId?: string;
+  inherited?: boolean;
+  source?: Source;
+}
+
+export interface Compartment {
+  title: string;
+  lines: Line[];
+}
+
+export interface DiagramNode {
+  id: string;
+  elementId: string;
+  parent?: string;
+  treeParent?: string;
+  depth: number;
+  kind: string;
+  keyword: string;
+  name?: string;
+  shortName?: string;
+  type?: string;
+  multiplicity?: string;
+  definition?: boolean;
+  inherited?: boolean;
+  conjugated?: boolean;
+  reference?: boolean;
+  isAbstract?: boolean;
+  container?: boolean;
+  direction?: 'in' | 'out' | 'inout';
+  compartments?: Compartment[];
+  doc?: string;
+  source?: Source;
+}
+
+export interface DiagramEdge {
+  id: string;
+  kind: string;
+  source: string;
+  target: string;
+  label?: string;
+  elementId?: string;
+  inherited?: boolean;
+  src?: Source;
+}
+
+export interface Diagram {
+  view: string;
+  rootId: string;
+  title?: string;
+  version: number;
+  nodes: DiagramNode[];
+  edges: DiagramEdge[];
+}
+
+export interface Diagnostic {
+  file: string;
+  severity: 'error' | 'warning' | 'info';
+  message: string;
+  line: number;
+  column: number;
+  offset: number;
+  length: number;
+}
+
+export interface TreeNode {
+  id: string;
+  name?: string;
+  shortName?: string;
+  keyword: string;
+  kind: string;
+  views: string[];
+  children: TreeNode[];
+  source?: Source;
+}
+
+export interface ModelInfo {
+  project: string;
+  version: number;
+  files: string[];
+  tree: TreeNode[];
+  diagnostics: Diagnostic[];
+  parseMs: number;
+  validateMs: number;
+}

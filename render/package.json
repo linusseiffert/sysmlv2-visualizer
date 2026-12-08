@@ -1,0 +1,10 @@
+{
+  "name": "@sysmlviz/render",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": { "test": "vitest run" },
+  "dependencies": { "elkjs": "^0.12.2" },
+  "devDependencies": { "vitest": "^5.1.2" }
+}

@@ -1,0 +1,489 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  LIGHT, filterDiagram, layoutGraph, renderSvg, reuseLayout, toSvgString,
+  type Diagram, type LaidOut, type LayoutOptions, type ModelInfo, type Routing, type Source, type TreeNode,
+} from '@sysmlviz/render';
+import { api, type ProjectSettings } from './api.ts';
+import { elk } from './elk.ts';
+import { DiagramView } from './DiagramView.tsx';
+import { LegendPanel } from './LegendPanel.tsx';
+import { TreePanel } from './TreePanel.tsx';
+import { EditorPanel, type RevealRequest } from './EditorPanel.tsx';
+
+// ------------------------------------------------------------------ persisted preferences
+
+interface Prefs {
+  theme: 'light' | 'dark';
+  routing: Routing;
+  direction: 'down' | 'right';
+  bundle: boolean;
+  labels: boolean;
+  compact: boolean;
+  lock: boolean;
+  editorHeight: number;
+}
+
+const DEFAULT_PREFS: Prefs = {
+  theme: window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light',
+  routing: 'orthogonal',
+  direction: 'down',
+  bundle: false,
+  labels: true,
+  compact: true,
+  lock: false,
+  editorHeight: 300,
+};
+
+function loadPrefs(): Prefs {
+  try {
+    return { ...DEFAULT_PREFS, ...JSON.parse(localStorage.getItem('sysmlviz.prefs') ?? '{}') };
+  } catch {
+    return DEFAULT_PREFS;
+  }
+}
+
+/** Per-diagram view state (depth, collapsed nodes, hidden kinds), kept per project/view/root. */
+interface DiagramState {
+  depth?: number;
+  collapsed: string[];
+  hiddenKinds: string[];
+  hiddenEdgeKinds: string[];
+}
+
+const stateKey = (p: string, v: string, r: string) => `sysmlviz.d.${p}|${v}|${r}`;
+function loadDiagramState(key: string): DiagramState {
+  try {
+    return { collapsed: [], hiddenKinds: [], hiddenEdgeKinds: [], ...JSON.parse(localStorage.getItem(key) ?? '{}') };
+  } catch {
+    return { collapsed: [], hiddenKinds: [], hiddenEdgeKinds: [] };
+  }
+}
+
+function parseHash(): { project?: string; view?: string; root?: string } {
+  const [project, view, ...rest] = location.hash.replace(/^#\/?/, '').split('/');
+  return { project: project ? decodeURIComponent(project) : undefined, view: view || undefined, root: rest.length ? decodeURIComponent(rest.join('/')) : undefined };
+}
+
+function findTree(tree: TreeNode[], id: string): TreeNode | undefined {
+  for (const n of tree) {
+    if (n.id === id) return n;
+    const c = findTree(n.children, id);
+    if (c) return c;
+  }
+  return undefined;
+}
+
+// ------------------------------------------------------------------ app
+
+export function App() {
+  const [prefs, setPrefs] = useState<Prefs>(loadPrefs);
+  const setPref = <K extends keyof Prefs>(k: K, v: Prefs[K]) => setPrefs((p) => ({ ...p, [k]: v }));
+  useEffect(() => localStorage.setItem('sysmlviz.prefs', JSON.stringify(prefs)), [prefs]);
+  useEffect(() => {
+    document.documentElement.dataset.theme = prefs.theme;
+  }, [prefs.theme]);
+
+  const initial = useMemo(parseHash, []);
+  const [projects, setProjects] = useState<string[]>([]);
+  const [project, setProject] = useState<string | undefined>(initial.project);
+  const [model, setModel] = useState<ModelInfo | null>(null);
+  const [settings, setSettings] = useState<ProjectSettings>({});
+  const [view, setView] = useState(initial.view ?? 'general');
+  const [root, setRoot] = useState(initial.root ?? '$project');
+  const [diagram, setDiagram] = useState<Diagram | null>(null);
+  const [dstate, setDstate] = useState<DiagramState>({ collapsed: [], hiddenKinds: [], hiddenEdgeKinds: [] });
+  const [layout, setLayout] = useState<LaidOut | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [cursorEl, setCursorEl] = useState<string | null>(null);
+  const [reveal, setReveal] = useState<RevealRequest | null>(null);
+  const prevLayout = useRef<LaidOut | null>(null);
+  const layoutSeq = useRef(0);
+  const revealSeq = useRef(0);
+
+  // projects
+  useEffect(() => {
+    api.projects().then((ps) => {
+      setProjects(ps);
+      setProject((cur) => (cur && ps.includes(cur) ? cur : ps[0]));
+    }).catch((e) => setError(e.message));
+  }, []);
+
+  useEffect(() => {
+    if (!project) return;
+    setModel(null);
+    setDiagram(null);
+    setLayout(null);
+    prevLayout.current = null;
+    api.model(project).then(setModel).catch((e) => setError(e.message));
+    api.settings(project).then(setSettings).catch(() => setSettings({}));
+  }, [project]);
+
+  useEffect(() => {
+    if (project) history.replaceState(null, '', `#/${encodeURIComponent(project)}/${view}/${encodeURIComponent(root)}`);
+  }, [project, view, root]);
+
+  // diagram data (refetched when the model changes)
+  const dkey = project ? stateKey(project, view, root) : '';
+  useEffect(() => {
+    if (dkey) setDstate(loadDiagramState(dkey));
+  }, [dkey]);
+  useEffect(() => {
+    if (dkey) localStorage.setItem(dkey, JSON.stringify(dstate));
+  }, [dkey, dstate]);
+
+  useEffect(() => {
+    if (!project || !model) return;
+    let cancelled = false;
+    setBusy(true);
+    api.diagram(project, view, root)
+      .then((d) => {
+        if (cancelled) return;
+        setDiagram(d);
+        setError(null);
+      })
+      .catch((e) => !cancelled && setError(e.message))
+      .finally(() => !cancelled && setBusy(false));
+    return () => {
+      cancelled = true;
+    };
+  }, [project, view, root, model?.version]);
+
+  const maxAvail = useMemo(() => (diagram ? Math.max(0, ...diagram.nodes.map((n) => n.depth)) : 0), [diagram]);
+  const depth = dstate.depth ?? (diagram && diagram.nodes.length > 160 ? Math.min(2, maxAvail) : maxAvail);
+
+  const graph = useMemo(() => {
+    if (!diagram) return null;
+    return filterDiagram(diagram, {
+      maxDepth: depth,
+      collapsed: new Set(dstate.collapsed),
+      hiddenKinds: new Set(dstate.hiddenKinds),
+      hiddenEdgeKinds: new Set(dstate.hiddenEdgeKinds),
+      compact: prefs.compact,
+    });
+  }, [diagram, depth, dstate, prefs.compact]);
+
+  // layout (in the ELK worker); "lock" reuses the previous geometry when only hiding things
+  useEffect(() => {
+    if (!graph) return;
+    const opts: LayoutOptions = { routing: prefs.routing, bundle: prefs.bundle, labels: prefs.labels, direction: prefs.direction };
+    if (prefs.lock && prevLayout.current) {
+      const r = reuseLayout(prevLayout.current, graph, opts);
+      if (r) {
+        setLayout(r);
+        return;
+      }
+    }
+    const seq = ++layoutSeq.current;
+    setBusy(true);
+    layoutGraph(graph, opts, elk())
+      .then((lo) => {
+        if (seq !== layoutSeq.current) return;
+        setLayout(lo);
+        prevLayout.current = lo;
+      })
+      .catch((e) => setError(`Layout failed: ${e.message ?? e}`))
+      .finally(() => seq === layoutSeq.current && setBusy(false));
+  }, [graph, prefs.routing, prefs.bundle, prefs.labels, prefs.direction, prefs.lock]);
+
+  // ------------------------------------------------------------------ interactions
+
+  const openRoot = useCallback((id: string, v: string) => {
+    setRoot(id);
+    setView(v);
+    setSelected(null);
+    prevLayout.current = null;
+  }, []);
+
+  const sourceOf = useCallback(
+    (elementId: string): Source | undefined => {
+      if (diagram) {
+        for (const n of diagram.nodes) {
+          if (n.elementId === elementId && n.source) return n.source;
+          for (const c of n.compartments ?? []) for (const l of c.lines) if (l.elementId === elementId && l.source) return l.source;
+        }
+        for (const e of diagram.edges) if (e.elementId === elementId && e.src) return e.src;
+      }
+      return model ? findTree(model.tree, elementId)?.source : undefined;
+    },
+    [diagram, model],
+  );
+
+  const revealSource = (s: Source | undefined) => {
+    if (s) setReveal({ file: s.file, offset: s.offset, length: s.length, seq: ++revealSeq.current });
+  };
+
+  const onSelect = (sel: { elementId?: string } | null) => {
+    setSelected(sel?.elementId ?? null);
+    if (sel?.elementId) revealSource(sourceOf(sel.elementId));
+  };
+
+  const onOpen = (elementId: string) => {
+    const t = model && findTree(model.tree, elementId);
+    if (!t || !t.views.length) return;
+    const next = t.views.includes(view) ? view : t.views[0];
+    openRoot(elementId, next);
+  };
+
+  const onCursor = useCallback(
+    (file: string, offset: number) => {
+      if (!diagram) return;
+      let best: { id: string; len: number } | null = null;
+      const consider = (id: string | undefined, s: Source | undefined) => {
+        if (!id || !s || s.file !== file) return;
+        if (offset >= s.offset && offset <= s.offset + s.length && (!best || s.length < best.len)) best = { id, len: s.length };
+      };
+      for (const n of diagram.nodes) {
+        consider(n.elementId, n.source);
+        for (const c of n.compartments ?? []) for (const l of c.lines) consider(l.elementId, l.source);
+      }
+      for (const e of diagram.edges) consider(e.elementId, e.src);
+      setCursorEl((best as { id: string } | null)?.id ?? null);
+    },
+    [diagram],
+  );
+
+  const highlight = useMemo(() => new Set([selected, cursorEl].filter(Boolean) as string[]), [selected, cursorEl]);
+
+  const toggleCollapsed = (id: string) =>
+    setDstate((s) => ({ ...s, collapsed: s.collapsed.includes(id) ? s.collapsed.filter((x) => x !== id) : [...s.collapsed, id] }));
+  const toggleSet = (key: 'hiddenKinds' | 'hiddenEdgeKinds') => (kinds: string[], hide: boolean) =>
+    setDstate((s) => {
+      const set = new Set(s[key]);
+      for (const k of kinds) (hide ? set.add(k) : set.delete(k));
+      return { ...s, [key]: [...set] };
+    });
+
+  const setEdgeColor = (kind: string, color: string | undefined) => {
+    if (!project) return;
+    const edgeColors = { ...(settings.edgeColors ?? {}) };
+    if (color) edgeColors[kind] = color;
+    else delete edgeColors[kind];
+    const next = { ...settings, edgeColors };
+    setSettings(next);
+    api.saveSettings(project, next).catch((e) => setError(e.message));
+  };
+
+  const exportSvg = () => {
+    if (!layout) return;
+    const svg = toSvgString(renderSvg(layout, { theme: LIGHT, standalone: true, edgeColors: settings.edgeColors, title: diagram?.title }));
+    download(new Blob([svg], { type: 'image/svg+xml' }), `${diagram?.title ?? 'diagram'}-${view}.svg`);
+  };
+  const exportPng = async () => {
+    if (!layout) return;
+    const svg = toSvgString(renderSvg(layout, { theme: LIGHT, standalone: true, edgeColors: settings.edgeColors }));
+    const img = new Image();
+    img.src = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+    await img.decode();
+    const scale = Math.min(3, 16000 / Math.max(layout.width, layout.height));
+    const c = document.createElement('canvas');
+    c.width = Math.ceil(layout.width * scale);
+    c.height = Math.ceil(layout.height * scale);
+    const ctx = c.getContext('2d')!;
+    ctx.scale(scale, scale);
+    ctx.drawImage(img, 0, 0);
+    c.toBlob((b) => b && download(b, `${diagram?.title ?? 'diagram'}-${view}.png`), 'image/png');
+  };
+
+  const newProject = async () => {
+    const name = window.prompt('Project name:');
+    if (!name) return;
+    try {
+      await api.createProject(name);
+      setProjects((p) => [...p, name].sort());
+      setProject(name);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+
+  // details of the selected element
+  const details = useMemo(() => {
+    if (!selected || !diagram) return null;
+    const n = diagram.nodes.find((x) => x.elementId === selected);
+    if (n) return { keyword: n.keyword, name: n.name, shortName: n.shortName, type: n.type, multiplicity: n.multiplicity, doc: n.doc, source: n.source, inherited: n.inherited, direction: n.direction };
+    const e = diagram.edges.find((x) => x.elementId === selected);
+    if (e) return { keyword: e.kind, name: e.label, source: e.src };
+    for (const nn of diagram.nodes)
+      for (const c of nn.compartments ?? [])
+        for (const l of c.lines) if (l.elementId === selected) return { keyword: c.title, name: l.text, source: l.source };
+    return null;
+  }, [selected, diagram]);
+
+  const rootNode = model && root !== '$project' ? findTree(model.tree, root) : undefined;
+  const views = root === '$project' ? ['general'] : (rootNode?.views ?? [view]);
+  const errors = model?.diagnostics.filter((d) => d.severity === 'error').length ?? 0;
+
+  // editor split drag
+  const startResize = (e: React.MouseEvent) => {
+    const y0 = e.clientY;
+    const h0 = prefs.editorHeight;
+    const move = (ev: MouseEvent) => setPref('editorHeight', Math.max(80, Math.min(window.innerHeight - 200, h0 - (ev.clientY - y0))));
+    const up = () => {
+      window.removeEventListener('mousemove', move);
+      window.removeEventListener('mouseup', up);
+    };
+    window.addEventListener('mousemove', move);
+    window.addEventListener('mouseup', up);
+  };
+
+  return (
+    <div className="app" style={{ ['--editor-h' as string]: `${prefs.editorHeight}px` }}>
+      <header className="topbar">
+        <span className="brand">SysML v2 Visualizer</span>
+        <select value={project ?? ''} onChange={(e) => setProject(e.target.value)} title="Project">
+          {projects.map((p) => (
+            <option key={p}>{p}</option>
+          ))}
+        </select>
+        <button onClick={newProject} title="New project">＋</button>
+        <div className="views">
+          {['general', 'interconnection'].map((v) => (
+            <button key={v} className={view === v ? 'active' : ''} disabled={!views.includes(v)} onClick={() => setView(v)}>
+              {v === 'general' ? 'General' : 'Interconnection'}
+            </button>
+          ))}
+        </div>
+        <span className="title">
+          {root === '$project' ? 'Whole model' : `${rootNode?.keyword ?? ''} ${rootNode?.name ?? root}`}
+        </span>
+        <span className="spacer" />
+        {model && (
+          <span className={`status${errors ? ' bad' : ''}`} title={`parse ${model.parseMs} ms, validate ${model.validateMs} ms`}>
+            {errors ? `${errors} error${errors > 1 ? 's' : ''}` : 'model ok'}
+          </span>
+        )}
+        {layout && <span className="stats">{layout.nodes.length + layout.ports.length} elements · {layout.edges.length} connections · layout {layout.ms} ms</span>}
+        <button onClick={exportSvg} disabled={!layout} title="Download SVG">SVG</button>
+        <button onClick={exportPng} disabled={!layout} title="Download PNG">PNG</button>
+        <button onClick={() => setPref('theme', prefs.theme === 'dark' ? 'light' : 'dark')} title="Toggle theme">
+          {prefs.theme === 'dark' ? '☀' : '☾'}
+        </button>
+      </header>
+
+      <aside className="left">{model ? <TreePanel tree={model.tree} selectedRoot={root} onOpen={openRoot} onReveal={(n) => revealSource(n.source)} /> : <div className="muted pad">Loading model…</div>}</aside>
+
+      <main className="center">
+        <div className="toolbar">
+          <label title="Depth: how many nesting levels are shown">
+            Depth
+            <input type="range" min={0} max={Math.max(1, maxAvail)} value={Math.min(depth, maxAvail)} onChange={(e) => setDstate((s) => ({ ...s, depth: Number(e.target.value) }))} />
+            <span className="num">{Math.min(depth, maxAvail)}/{maxAvail}</span>
+          </label>
+          <button onClick={() => setDstate((s) => ({ ...s, collapsed: [] , depth: maxAvail }))} title="Show all levels">Expand all</button>
+          <button onClick={() => setDstate((s) => ({ ...s, collapsed: [], depth: 1 }))} title="Show first level only">Collapse all</button>
+          <span className="sep" />
+          <label>
+            Routing
+            <select value={prefs.routing} onChange={(e) => setPref('routing', e.target.value as Routing)}>
+              <option value="orthogonal">Orthogonal</option>
+              <option value="splines">Splines</option>
+              <option value="polyline">Polyline</option>
+            </select>
+          </label>
+          <label>
+            Direction
+            <select value={prefs.direction} onChange={(e) => setPref('direction', e.target.value as 'down' | 'right')}>
+              <option value="down">Top → bottom</option>
+              <option value="right">Left → right</option>
+            </select>
+          </label>
+          <label title="Several connections from one port: separate lanes or one shared trunk">
+            Fan-out
+            <select value={prefs.bundle ? 'bundle' : 'separate'} onChange={(e) => setPref('bundle', e.target.value === 'bundle')}>
+              <option value="separate">Separate lines</option>
+              <option value="bundle">Shared trunk</option>
+            </select>
+          </label>
+          <label className="check"><input type="checkbox" checked={prefs.labels} onChange={(e) => setPref('labels', e.target.checked)} />Labels</label>
+          {view === 'general' && (
+            <label className="check" title="Fold usages into their owner and draw definition-to-definition composition">
+              <input type="checkbox" checked={prefs.compact} onChange={(e) => setPref('compact', e.target.checked)} />Compact
+            </label>
+          )}
+          <label className="check" title="Keep positions when hiding elements (no re-layout)">
+            <input type="checkbox" checked={prefs.lock} onChange={(e) => setPref('lock', e.target.checked)} />Lock layout
+          </label>
+        </div>
+        <div className="diagram-area">
+          <DiagramView
+            layout={layout}
+            theme={prefs.theme}
+            edgeColors={settings.edgeColors}
+            highlight={highlight}
+            fitKey={`${project}|${view}|${root}`}
+            busy={busy}
+            onSelect={onSelect}
+            onToggle={toggleCollapsed}
+            onOpen={onOpen}
+          />
+          {error && (
+            <div className="error" onClick={() => setError(null)} title="Dismiss">
+              {error}
+            </div>
+          )}
+        </div>
+        <div className="resizer" onMouseDown={startResize} />
+        {project && model && (
+          <EditorPanel
+            project={project}
+            files={model.files}
+            diagnostics={model.diagnostics}
+            theme={prefs.theme}
+            reveal={reveal}
+            onSaved={setModel}
+            onCursor={onCursor}
+            onError={setError}
+          />
+        )}
+      </main>
+
+      <aside className="right">
+        {graph && (
+          <LegendPanel
+            theme={prefs.theme}
+            edgeKinds={graph.edgeKinds}
+            nodeKinds={graph.nodeKinds}
+            hiddenEdgeKinds={new Set(dstate.hiddenEdgeKinds)}
+            hiddenKinds={new Set(dstate.hiddenKinds)}
+            edgeColors={settings.edgeColors}
+            onToggleEdge={toggleSet('hiddenEdgeKinds')}
+            onToggleKind={toggleSet('hiddenKinds')}
+            onColor={setEdgeColor}
+          />
+        )}
+        <div className="details">
+          <div className="panel-title">Details</div>
+          {!details && <div className="muted small">Click an element to see its details. Double-click opens it as diagram root.</div>}
+          {details && (
+            <div>
+              <div className="muted small">«{details.keyword}»{details.inherited ? ' · inherited' : ''}</div>
+              <div className="details-name">
+                {details.shortName && <span className="muted">&lt;{details.shortName}&gt; </span>}
+                {details.name}
+              </div>
+              {details.type && <div><span className="muted">type</span> {details.type}</div>}
+              {details.multiplicity && <div><span className="muted">multiplicity</span> {details.multiplicity}</div>}
+              {details.direction && <div><span className="muted">direction</span> {details.direction}</div>}
+              {details.doc && <p className="doc">{details.doc}</p>}
+              {details.source && (
+                <button className="link" onClick={() => revealSource(details.source)}>
+                  {details.source.file}:{details.source.line}
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      </aside>
+    </div>
+  );
+}
+
+function download(blob: Blob, name: string) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name.replace(/[^\w.-]+/g, '_');
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
