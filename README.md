@@ -24,6 +24,7 @@ and generates diagrams in a notation close to the SysML v2 standard. Nothing has
   - *Action flow*: sub-actions with parameters as pins, start/done, fork/join, decide/merge, successions (with guards), flows and bindings; optional swimlanes per performing part.
   - *Sequence*: lifelines, activations and messages. Explicit `message` declarations are used when present; otherwise the sequence is derived from an action: the parts that `perform` its actions become lifelines and flows between them become (dashed, marked) messages.
   - *Cases*: use cases inside a subject boundary, actors, «include»; analysis and verification cases with subject, actors, objective and «verify».
+  - Every view can be opened on every element, a package or the whole model. Where the element has no such diagram itself, the view shows the diagrams of all elements below it, one frame each, nested in their packages (elements already drawn inside another frame get none of their own).
   - Requirements and state machine views are planned.
 - **Filter by connection type:** the legend doubles as the filter. Each connection type has its own
   colorblind-safe color on top of the standard line style and arrowheads, and colors can be

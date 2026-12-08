@@ -157,7 +157,9 @@ public final class Sysml {
         // an include is a relationship: its use case has its own tree entry
       } else if (e instanceof CaseDefinition || e instanceof CaseUsage) {
         v.add("case");
-      } else if ((e instanceof ActionDefinition || e instanceof ActionUsage) && hasSubactions((Type) e)) {
+      } else if ((e instanceof ActionDefinition || e instanceof ActionUsage) && !(e instanceof StateDefinition || e instanceof StateUsage)
+          && hasSubactions((Type) e)) {
+        // (state machines get their own view)
         v.add("action");
         v.add("sequence");
       } else if ((e instanceof PartDefinition || e instanceof PartUsage || e instanceof OccurrenceDefinition)

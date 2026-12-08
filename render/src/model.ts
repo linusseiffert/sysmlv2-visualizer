@@ -62,6 +62,8 @@ export interface Diagram {
   title?: string;
   /** Explanation shown with the diagram (e.g. how a sequence was derived). */
   note?: string;
+  /** One frame per element below the root, grouped in package frames. */
+  overview?: boolean;
   version: number;
   nodes: DiagramNode[];
   edges: DiagramEdge[];
@@ -99,6 +101,7 @@ export interface ModelInfo {
 }
 
 /** Port usages are drawn on their owner's border; port definitions are ordinary boxes. */
-export function isPort(n: Pick<DiagramNode, 'kind' | 'definition'>): boolean {
-  return n.kind === 'port' && !n.definition;
+export function isPort(n: Pick<DiagramNode, 'kind' | 'definition' | 'parent'>): boolean {
+  // a port usage opened as the diagram root has no owner to sit on: it is drawn as a box
+  return n.kind === 'port' && !n.definition && n.parent != null;
 }

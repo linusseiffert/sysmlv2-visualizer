@@ -3,7 +3,7 @@
 // env: API (backend URL), LANES=1 (swimlanes), DIR=down|right, ELK_OPTS (JSON overrides)
 import ELK from 'elkjs/lib/elk.bundled.js';
 import { writeFileSync } from 'node:fs';
-import { filterDiagram, layoutGraph, layoutSequence, renderSvg, toSvgString, LIGHT, type Diagram, type Routing } from '../src/index.ts';
+import { filterDiagram, layoutGraph, layoutOverview, layoutSequence, renderSvg, toSvgString, LIGHT, type Diagram, type Routing } from '../src/index.ts';
 
 const [project, view, element, out, depth = '99', routing = 'orthogonal', compact = 'true'] = process.argv.slice(2);
 const base = process.env.API ?? 'http://localhost:8080';
@@ -15,6 +15,6 @@ const opts = {
   direction: (process.env.DIR ?? 'down') as 'down' | 'right',
   elk: process.env.ELK_OPTS ? JSON.parse(process.env.ELK_OPTS) : undefined,
 };
-const lo = d.view === 'sequence' ? layoutSequence(g, opts) : await layoutGraph(g, opts, new ELK());
+const lo = g.overview ? await layoutOverview(g, opts, new ELK()) : d.view === 'sequence' ? layoutSequence(g, opts) : await layoutGraph(g, opts, new ELK());
 writeFileSync(out, toSvgString(renderSvg(lo, { theme: LIGHT, standalone: true, title: d.title })));
 console.log(`${d.title}: ${g.nodes.length} nodes, ${g.edges.length} edges, layout ${lo.ms} ms -> ${out}`);

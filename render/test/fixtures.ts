@@ -101,3 +101,18 @@ export function sequence(): Diagram {
     ],
   };
 }
+
+/** Packs diagrams into an overview like the server does: frames "F<i>|..." inside packages. */
+export function overview(view: string, frames: { d: Diagram; pkg: string; wrap?: string }[], packages: [string, string | undefined][]): Diagram {
+  const nodes: DiagramNode[] = packages.map(([id, parent]) => node(id, 'package', 0, { parent, treeParent: parent, container: true }));
+  const edges: Diagram['edges'] = [];
+  frames.forEach(({ d, pkg, wrap }, i) => {
+    const pre = `F${i + 1}|`;
+    const frame = wrap ? pre + 'frame' : undefined;
+    if (wrap) nodes.push(node(frame!, wrap, 0, { parent: pkg, treeParent: pkg, container: true }));
+    for (const n of d.nodes)
+      nodes.push({ ...n, id: pre + n.id, parent: n.parent ? pre + n.parent : (frame ?? pkg), treeParent: n.treeParent ? pre + n.treeParent : (frame ?? pkg) });
+    for (const e of d.edges) edges.push({ ...e, id: pre + e.id, source: pre + e.source, target: pre + e.target });
+  });
+  return { view, rootId: '$project', version: 1, overview: true, nodes, edges };
+}

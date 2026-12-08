@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  LIGHT, filterDiagram, layoutGraph, layoutSequence, renderSvg, reuseLayout, toSvgString,
+  LIGHT, filterDiagram, layoutGraph, layoutOverview, layoutSequence, renderSvg, reuseLayout, toSvgString,
   type Diagram, type LaidOut, type LayoutOptions, type ModelInfo, type Routing, type Source, type TreeNode,
 } from '@sysmlviz/render';
 import { api, type ProjectSettings } from './api.ts';
@@ -185,7 +185,7 @@ export function App() {
   useEffect(() => {
     if (!graph) return;
     const opts: LayoutOptions = { routing: prefs.routing, bundle: prefs.bundle, labels: prefs.labels, direction: prefs.direction, lanes: prefs.lanes };
-    if (graph.view === 'sequence') {
+    if (graph.view === 'sequence' && !graph.overview) {
       // sequence diagrams have their own (synchronous, fast) layout
       const lo = layoutSequence(graph, opts);
       setLayout(lo);
@@ -201,7 +201,7 @@ export function App() {
     }
     const seq = ++layoutSeq.current;
     setBusy(true);
-    layoutGraph(graph, opts, elk())
+    (graph.overview ? layoutOverview(graph, opts, elk()) : layoutGraph(graph, opts, elk()))
       .then((lo) => {
         if (seq !== layoutSeq.current) return;
         setLayout(lo);
@@ -362,8 +362,10 @@ export function App() {
   }, [selected, diagram]);
 
   const rootNode = model && root !== '$project' ? findTree(model.tree, root) : undefined;
-  const hasCases = useMemo(() => !!model && model.tree.some((t) => t.views.includes('case')), [model]);
-  const views = root === '$project' ? (hasCases ? ['general', 'case'] : ['general']) : (rootNode?.views ?? [view]);
+  // every view can be opened at every level: where the element has no such diagram itself, the
+  // server returns an overview of the diagrams of the elements below it
+  const views = VIEWS.map(([v]) => v);
+  const ownViews = root === '$project' ? ['general'] : (rootNode?.views ?? []);
   const errors = model?.diagnostics.filter((d) => d.severity === 'error').length ?? 0;
 
   // editor split drag
@@ -398,7 +400,13 @@ export function App() {
         </button>
         <div className="views">
           {VIEWS.map(([v, label]) => (
-            <button key={v} className={view === v ? 'active' : ''} disabled={!views.includes(v)} onClick={() => setView(v)}>
+            <button
+              key={v}
+              className={view === v ? 'active' : ''}
+              disabled={!views.includes(v)}
+              onClick={() => setView(v)}
+              title={ownViews.includes(v) ? `${label} view of this element` : `${label} views of all elements below`}
+            >
               {label}
             </button>
           ))}

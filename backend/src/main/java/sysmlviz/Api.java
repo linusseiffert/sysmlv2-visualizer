@@ -146,24 +146,7 @@ public final class Api {
     Element root = GeneralView.PROJECT_ROOT.equals(elementId) ? null : find(s, elementId);
     if (root == null && !GeneralView.PROJECT_ROOT.equals(elementId))
       throw new HttpError(404, "no such element: " + elementId);
-    return switch (view) {
-      case "general" -> new GeneralView(s).build(elementId, root);
-      case "interconnection" -> {
-        if (!(root instanceof Type t)) throw new HttpError(400, "interconnection view needs a part definition or usage");
-        yield new InterconnectionView(s).build(elementId, t);
-      }
-      case "action" -> {
-        if (!(root instanceof ActionDefinition || root instanceof ActionUsage))
-          throw new HttpError(400, "action flow view needs an action definition or usage");
-        yield new ActionFlowView(s).build(elementId, (Type) root);
-      }
-      case "sequence" -> {
-        if (!(root instanceof Type t)) throw new HttpError(400, "sequence view needs an action, part or occurrence");
-        yield new SequenceView(s).build(elementId, t);
-      }
-      case "case" -> new CaseView(s).build(elementId, root);
-      default -> throw new HttpError(400, "unknown view: " + view);
-    };
+    return Views.build(s, view, elementId, root);
   }
 
   private static Element find(ModelService.Snapshot s, String id) {

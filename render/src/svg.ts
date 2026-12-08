@@ -390,13 +390,15 @@ export function renderSvg(lo: LaidOut, o: RenderOptions): VNode {
   const children: VNode[] = [
     h('defs', {}, markerDefs(kinds, p, idPrefix)),
     h('rect', { class: 'bg', x: 0, y: 0, width: W, height: H, fill: p.surface }),
-    // sequence lifelines run behind the activations
-    h('g', { class: 'lifelines' }, lo.edges.filter((e) => e.edge.kind === 'lifeline').map((e) => renderEdge(e, p, o, idPrefix, lo.options.routing))),
-    h('g', { class: 'nodes' }, nodes.flatMap((n) => {
+    // containers first (a leaf only overlaps the containers it sits in), then sequence lifelines
+    // (inside their frames, behind the activations), then the leaves
+    h('g', { class: 'nodes' }, nodes.filter((n) => n.container).flatMap((n) => {
       // lane bands sit on their container, below its children
       const bands = (lo.lanes ?? []).filter((l) => l.container === n.id);
       return [renderNode(n, p, o), ...bands.map((l, i) => renderLane(l, i, p, (lo.options.direction ?? 'down') === 'down'))];
     })),
+    h('g', { class: 'lifelines' }, lo.edges.filter((e) => e.edge.kind === 'lifeline').map((e) => renderEdge(e, p, o, idPrefix, lo.options.routing))),
+    h('g', { class: 'nodes' }, nodes.filter((n) => !n.container).map((n) => renderNode(n, p, o))),
     h('g', { class: 'edges' }, lo.edges.filter((e) => e.edge.kind !== 'lifeline').map((e) => renderEdge(e, p, o, idPrefix, lo.options.routing))),
     h('g', { class: 'ports' }, lo.ports.map((pt) => renderPort(pt, p, o))),
   ];

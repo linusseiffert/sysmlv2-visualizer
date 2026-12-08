@@ -39,6 +39,8 @@ public final class Dto {
     public String view, rootId, title;
     /** Short explanation shown with the diagram (e.g. how a sequence was derived). */
     public String note;
+    /** One frame per element below the root (view opened on a package or the whole model). */
+    public boolean overview;
     public long version;
     public List<Node> nodes = new ArrayList<>();
     public List<Edge> edges = new ArrayList<>();
