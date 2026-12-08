@@ -5,8 +5,7 @@ services:
     ports:
       - "8080:8080"
     volumes:
-      - sysml-data:/data
-      # or mount a host folder with your projects (one sub-folder per project under ./projects):
+      # projects created in the app, settings, hidden projects (./data/projects/<name>)
       - ./data:/data
       # folders below this one can be linked as projects (New project > Link a folder); set
       # SYSML_LINK_ROOT in a .env file next to this file, e.g. SYSML_LINK_ROOT=/home/me/models.
@@ -16,6 +15,3 @@ services:
     environment:
       LINK_ROOT_LABEL: ${SYSML_LINK_ROOT:-./link}
     restart: unless-stopped
-
-volumes:
-  sysml-data:

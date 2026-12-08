@@ -36,9 +36,20 @@ and generates diagrams in a notation close to the SysML v2 standard. Nothing has
   direction, and fan-out as separate lines or a shared trunk.
 - **Fast UI:** the server only parses. Filtering, layout (in a Web Worker) and rendering happen in
   the browser, so toggles need no server round-trip. "Lock layout" keeps positions while hiding things.
+- **Navigation:** double-click an element (or click it in the model tree) to open it in the same
+  view one level down; **Up** (or Backspace) opens the containing level in the same view. If a view
+  has nothing to show for an element, the general view opens instead. New diagrams are fitted to
+  the window.
 - **Editor:** Monaco editor with SysML highlighting, live parser and validation errors, and
   auto-save. Diagram and text are linked both ways: clicking an element shows its source, and the
-  cursor position highlights the element in the diagram.
+  cursor position highlights the element in the diagram. The model tree and the editor can be
+  hidden (**Tree** / **Code**) to give the diagram more room.
+- **Edit in your IDE:** link a folder on your machine as a project. The app reads the files in
+  place and redraws the open diagram about a second after you save in your IDE (view, zoom and
+  position stay). Linked projects are read-only or read-write, switchable per project. Changes
+  made outside the app are picked up for every project.
+- **Projects:** create empty or linked projects in the UI; hide projects you don't need (such as
+  the vehicle example) from the "…" menu.
 - **Export:** SVG and PNG from the browser. PDF and server-side export are planned.
 - Light and dark themes, a model tree with search, and hover tooltips plus a details panel showing documentation.
 
@@ -50,41 +61,72 @@ and generates diagrams in a notation close to the SysML v2 standard. Nothing has
 - Internet access during the build: it downloads npm packages and the Pilot Implementation release from GitHub
 - About 1 GB of RAM for the running container
 
+### 1. Build the image
+
 ```sh
 git clone https://github.com/linusseiffert/sysmlv2-visualizer.git
 cd sysmlv2-visualizer
-docker compose up --build -d
+docker build -t sysmlviz:latest .
 ```
 
-Open <http://localhost:8080>. On first start an empty data volume is seeded with the example
-project `vehicle`.
+The image is built locally; it contains no models. To update later: `git pull` and run the same
+`docker build` again, then restart the container (step 2).
 
-**Your own models.** Projects are folders of `.sysml`/`.kerml` files under `/data/projects/<name>`.
-You can create projects and files in the UI, or mount a host folder by replacing the volume in
-`docker-compose.yml`:
+### 2. Run it with a compose file
+
+A compose file only needs the image name, so it can live anywhere, e.g. next to your models.
+Save this as `docker-compose.yml` in a folder of your choice:
 
 ```yaml
+services:
+  sysmlviz:
+    image: sysmlviz:latest
+    container_name: sysmlviz
+    ports:
+      - "127.0.0.1:8080:8080"        # only this machine; use "8080:8080" to allow other machines
     volumes:
-      - ./data:/data        # then put your models in ./data/projects/<project-name>/
+      - ./data:/data                 # projects created in the app, settings, hidden projects
+      - /home/me/models:/host        # optional: folders below this one can be linked as projects
+    environment:
+      LINK_ROOT_LABEL: /home/me/models   # how that folder is shown in the folder browser
+    restart: unless-stopped
 ```
 
-**Edit in your IDE, view in the app (linked folders).** Instead of copying files into the data
-folder, a folder on your machine can be linked: the app reads its `.sysml`/`.kerml` files in place
-(including sub-folders) and redraws the open diagram about a second after you save a file in your
-IDE. Choose the folder below which you want to link, in a `.env` file next to
-`docker-compose.yml`:
+Then, in that folder:
 
 ```sh
-SYSML_LINK_ROOT=/home/me/models     # mounted into the container as /host
+docker compose up -d          # start (also after a new docker build: recreates the container)
+docker compose logs -f        # server log
+docker compose down           # stop
 ```
 
-Then restart (`docker compose up -d`) and use **+ Project → Link a folder**. A linked project is
-**read-only** by default; **Allow editing in the app** (in the dialog or the … menu) switches it to
-**read-write**, so the app's editor saves directly into your files (existing files are overwritten
-in place and keep their owner). If a file was also saved in the IDE meanwhile, the app does not
-overwrite it but reloads it. Append `:ro` to the mount in `docker-compose.yml` to rule out writing
-altogether. Removing a linked project (… menu) only removes the link. Anyone who can reach the port can read the model files
-below that folder; when running locally without Docker, set `LINK_ROOT` instead.
+Open <http://localhost:8080>. On first start the empty `./data` folder is seeded with the example
+project `vehicle` (hide it from the "…" menu if you don't need it).
+
+Relative paths in a compose file are resolved against the folder the file is in, so you can also
+start it from anywhere with `docker compose -f /path/to/docker-compose.yml up -d`.
+
+**Using the compose file in the repository instead.** `docker-compose.yml` in the repository builds
+the image and starts it in one step: `docker compose up --build -d`. It uses `./data` of the
+repository and reads the link folder from `SYSML_LINK_ROOT` in a `.env` file next to it (see
+`.env.example`).
+
+### Your models
+
+- **Projects in the app:** projects are folders of `.sysml`/`.kerml` files under
+  `data/projects/<name>`. Create projects and files with **+ Project** and the editor, or copy
+  folders into `data/projects/`.
+- **Linked folders (edit in your IDE, view in the app):** mount a folder at `/host` as shown above,
+  then use **+ Project → Link a folder** and pick a sub-folder. The app reads its `.sysml`/`.kerml`
+  files in place (including sub-folders) and redraws the open diagram about a second after you
+  save a file in your IDE.
+  - A linked project is **read-only** by default. **Allow editing in the app** (in the dialog or the
+    "…" menu) switches it to **read-write**: the app's editor then saves directly into your files.
+    Existing files are overwritten in place and keep their owner; new files and folders get the
+    owner of the folder they are created in. If a file was also saved in the IDE meanwhile, the app
+    does not overwrite it but reloads it.
+  - Append `:ro` to the `/host` mount to rule out writing altogether.
+  - **Remove linked project** ("…" menu) only removes the link; the folder is not touched.
 
 **Configuration** (environment variables)
 
@@ -95,15 +137,16 @@ below that folder; when running locally without Docker, set `LINK_ROOT` instead.
 | `EXAMPLES_DIR` | `/app/examples` | Projects copied into an empty data folder |
 | `SYSML_LIBRARY` | `/app/vendor/sysml.library` | SysML v2 standard library |
 | `STATIC_DIR` | `/app/static` | Built frontend |
-| `LINK_ROOT` | `/host` | Folder whose sub-folders can be linked as read-only projects (disabled if missing) |
+| `LINK_ROOT` | `/host` | Folder whose sub-folders can be linked as projects (linking is disabled if it does not exist) |
 | `LINK_ROOT_LABEL` | value of `LINK_ROOT` | How that folder is shown in the UI (the host path behind the mount) |
 
-To build against a different Pilot Implementation release, pass the build args
-`PILOT_RELEASE` (e.g. `2026-09.1`) and `PILOT_KERNEL_VERSION` (e.g. `0.63.1`).
+To build against a different Pilot Implementation release, pass build args, e.g.
+`docker build --build-arg PILOT_RELEASE=2026-09.1 --build-arg PILOT_KERNEL_VERSION=0.63.1 -t sysmlviz:latest .`
 
 > [!WARNING]
-> There is no authentication: anyone who can reach the port can read and change all projects.
-> Run it on your own machine or a trusted network, not on the public internet.
+> There is no authentication: anyone who can reach the port can read and change all projects,
+> and read the model files below the linked folder (and change them in read-write projects).
+> Keep the port bound to `127.0.0.1`, or use it only on a trusted network, never on the public internet.
 
 ## Local development
 
@@ -120,6 +163,7 @@ npm run dev                 # Vite dev server on http://localhost:5173 (proxies 
 ```
 
 By default `run-dev.sh` uses `./data` (gitignored) as its data folder and seeds it from `examples/`.
+To link folders while developing, start it with `LINK_ROOT=/home/me/models backend/run-dev.sh`.
 
 Useful commands:
 
