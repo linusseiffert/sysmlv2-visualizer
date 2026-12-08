@@ -1,7 +1,7 @@
 # sysmlv2-visualizer
 
 [![CI](https://github.com/linusseiffert/sysmlv2-visualizer/actions/workflows/ci.yml/badge.svg)](https://github.com/linusseiffert/sysmlv2-visualizer/actions/workflows/ci.yml)
-[![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+[![License: GPL-3.0-or-later](https://img.shields.io/badge/License-GPL_3.0--or--later-blue.svg)](LICENSE)
 
 Automatic diagrams for textual SysML v2 models, served as a self-hosted web app with a REST API.
 
@@ -156,10 +156,13 @@ Main REST endpoints:
 
 ## License
 
-Licensed under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE).
+Licensed under the [GNU General Public License v3.0 or later](LICENSE), with an additional
+permission (GPL section 7) to combine it with the EPL-licensed SysML v2 Pilot Implementation and
+the libraries it bundles; see [NOTICE](NOTICE).
 
 Third-party components are downloaded at build time and are not part of this repository: the
-OMG SysML v2 Pilot Implementation (EPL-2.0), elkjs (EPL-2.0), Monaco Editor and React (MIT). They
+OMG SysML v2 Pilot Implementation (EPL-2.0), elkjs (GPL-3.0-or-later, dual-licensed with EPL-2.0),
+Monaco Editor and React (MIT). They
 are included in the built frontend and the Docker image under their own licenses, see
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 

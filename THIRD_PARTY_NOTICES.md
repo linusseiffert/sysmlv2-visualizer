@@ -1,6 +1,8 @@
 # Third-party notices
 
-The source code in this repository is licensed under Apache-2.0 (see `LICENSE`). The following
+The source code in this repository is licensed under GPL-3.0-or-later with an additional
+permission for combining it with the EPL-licensed SysML v2 Pilot Implementation (see `LICENSE`
+and `NOTICE`). The following
 third-party components are **not** part of the repository. They are downloaded at build time
 and included in the built frontend (`frontend/dist`) and in the Docker image, each under its own license.
 
@@ -19,7 +21,7 @@ source code is available at the URL above (release tag `2026-09.1` by default).
 
 | Component | License | Source |
 |---|---|---|
-| elkjs (Eclipse Layout Kernel) | EPL-2.0 (chosen from "EPL-2.0 OR GPL-3.0-or-later") | https://github.com/kieler/elkjs |
+| elkjs (Eclipse Layout Kernel) | GPL-3.0-or-later (chosen from "EPL-2.0 OR GPL-3.0-or-later") | https://github.com/kieler/elkjs |
 | Monaco Editor | MIT | https://github.com/microsoft/monaco-editor |
 | React, React DOM | MIT | https://github.com/facebook/react |
 
