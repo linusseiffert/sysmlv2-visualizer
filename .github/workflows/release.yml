@@ -1,5 +1,7 @@
 # Publishes the Docker image to ghcr.io for linux/amd64 and linux/arm64 when a version tag is
 # pushed:  git tag v1.2.3 && git push origin v1.2.3  ->  ghcr.io/<owner>/<repo>:1.2.3, 1.2, latest
+# After the smoke tests pass, a GitHub release page is created with the commits since the previous
+# version (a page written by hand beforehand is kept; tags like v1.3.0-rc.1 become pre-releases).
 name: Release image
 
 on:
@@ -91,3 +93,55 @@ jobs:
       - name: Container log
         if: failure()
         run: docker logs app
+
+  github-release:
+    name: GitHub release page
+    needs: [publish, smoke-test]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # all tags, for the list of changes since the previous release
+      - name: Create the release page (unless one was already written by hand)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG exists already; leaving its notes unchanged."
+            exit 0
+          fi
+          version="${TAG#v}"
+          prev=$(git describe --tags --abbrev=0 --match 'v*.*.*' "$TAG^" 2>/dev/null || true)
+          {
+            echo "## Run it"
+            echo
+            echo '```sh'
+            echo "docker pull $IMAGE:$version"
+            echo '```'
+            echo
+            echo "Image for **linux/amd64** and **linux/arm64**, no login needed. A compose file is in the [README](https://github.com/$GITHUB_REPOSITORY#installation-with-docker-recommended)."
+            echo
+            echo "## Changes"
+            echo
+            if [ -n "$prev" ]; then
+              git log --no-merges --reverse --pretty='- %s' "$prev..$TAG"
+              echo
+              echo "**Full list:** https://github.com/$GITHUB_REPOSITORY/compare/$prev...$TAG"
+            else
+              echo "First release."
+            fi
+            echo
+            echo "## Verify the image"
+            echo
+            echo '```sh'
+            echo "gh attestation verify oci://$IMAGE:$version --owner $OWNER"
+            echo '```'
+          } > notes.md
+          flags=()
+          case "$TAG" in *-*) flags+=(--prerelease) ;; *) flags+=(--latest) ;; esac
+          gh release create "$TAG" --verify-tag --title "$TAG" --notes-file notes.md "${flags[@]}"

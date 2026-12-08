@@ -204,6 +204,10 @@ and smoke-tests it on both architectures:
 git tag v1.2.3 && git push origin v1.2.3     # -> :1.2.3, :1.2, :latest
 ```
 
+When the smoke tests pass, a GitHub release page is created with the commits since the previous
+release. To publish your own notes instead, create the release page (or a draft) for the tag
+before pushing it, or edit the generated page afterwards.
+
 ## Architecture
 
 | Part | Folder | Technology |
