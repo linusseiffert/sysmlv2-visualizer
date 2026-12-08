@@ -4,7 +4,8 @@ import type { TreeNode } from '@sysmlviz/render';
 interface Props {
   tree: TreeNode[];
   selectedRoot: string;
-  onOpen: (id: string, view: string) => void;
+  /** Open the element as diagram root: in the given view, or else in the current one. */
+  onOpen: (id: string, view?: string) => void;
   onReveal: (n: TreeNode) => void;
 }
 
@@ -12,13 +13,6 @@ const VIEW_SHORT: Record<string, string> = { general: 'G', interconnection: 'I',
 const VIEW_TITLE: Record<string, string> = {
   general: 'General view', interconnection: 'Interconnection view', action: 'Action flow view', sequence: 'Sequence view', case: 'Case view',
 };
-
-/** View opened by clicking a tree row: the most specific one for the element kind. */
-function defaultView(n: TreeNode): string {
-  const prefer: Record<string, string> = { part: 'interconnection', action: 'action', usecase: 'case', case: 'case' };
-  const v = prefer[n.kind];
-  return v && n.views.includes(v) ? v : n.views[0];
-}
 
 export function TreePanel({ tree, selectedRoot, onOpen, onReveal }: Props) {
   const [query, setQuery] = useState('');
@@ -47,7 +41,7 @@ export function TreePanel({ tree, selectedRoot, onOpen, onReveal }: Props) {
         <div
           className={`tree-row${selectedRoot === n.id ? ' selected' : ''}`}
           style={{ paddingLeft: 6 + depth * 14 }}
-          onClick={() => n.views.length && onOpen(n.id, defaultView(n))}
+          onClick={() => n.views.length && onOpen(n.id)}
           title={`${n.keyword} ${n.name ?? ''}`}
         >
           <span
@@ -95,7 +89,7 @@ export function TreePanel({ tree, selectedRoot, onOpen, onReveal }: Props) {
         <div
           className={`tree-row${selectedRoot === '$project' ? ' selected' : ''}`}
           style={{ paddingLeft: 6 }}
-          onClick={() => onOpen('$project', 'general')}
+          onClick={() => onOpen('$project')}
         >
           <span className="twisty none" />
           <span className="kind-dot kind-package" />

@@ -150,6 +150,10 @@ export function App() {
     if (dkey) localStorage.setItem(dkey, JSON.stringify(dstate));
   }, [dkey, dstate]);
 
+  // set when navigating to another element: if the current view has nothing to show there,
+  // fall back to the general view (an explicitly chosen view stays, even when empty)
+  const fallbackToGeneral = useRef(false);
+
   useEffect(() => {
     if (!project || !model) return;
     let cancelled = false;
@@ -157,10 +161,24 @@ export function App() {
     api.diagram(project, view, root)
       .then((d) => {
         if (cancelled) return;
+        const fallback = fallbackToGeneral.current && view !== 'general';
+        fallbackToGeneral.current = false;
+        if (fallback && d.nodes.length === 0) {
+          setView('general');
+          return;
+        }
         setDiagram(d);
         setError(null);
       })
-      .catch((e) => !cancelled && setError(e.message))
+      .catch((e) => {
+        if (cancelled) return;
+        if (fallbackToGeneral.current && view !== 'general') {
+          fallbackToGeneral.current = false;
+          setView('general');
+          return;
+        }
+        setError(e.message);
+      })
       .finally(() => !cancelled && setBusy(false));
     return () => {
       cancelled = true;
@@ -246,11 +264,23 @@ export function App() {
     if (sel?.elementId) revealSource(sourceOf(sel.elementId));
   };
 
-  const onOpen = (elementId: string) => {
-    const t = model && findTree(model.tree, elementId);
-    if (!t || !t.views.length) return;
-    const next = t.views.includes(view) ? view : t.views[0];
-    openRoot(elementId, next);
+  /**
+   * Double click in a diagram or click in the tree: the same view at the element's level (general
+   * if that shows nothing there). A view badge in the tree passes its view explicitly.
+   */
+  const navigate = (elementId: string, explicitView?: string) => {
+    if (elementId !== '$project') {
+      const t = model && findTree(model.tree, elementId);
+      if (!t || !t.views.length) return;
+    }
+    const v = explicitView ?? view;
+    if (elementId === root && v === view) return;
+    fallbackToGeneral.current = !explicitView;
+    openRoot(elementId, v);
+  };
+  const chooseView = (v: string) => {
+    fallbackToGeneral.current = false;
+    setView(v);
   };
 
   const onCursor = useCallback(
@@ -404,7 +434,7 @@ export function App() {
               key={v}
               className={view === v ? 'active' : ''}
               disabled={!views.includes(v)}
-              onClick={() => setView(v)}
+              onClick={() => chooseView(v)}
               title={ownViews.includes(v) ? `${label} view of this element` : `${label} views of all elements below`}
             >
               {label}
@@ -436,7 +466,7 @@ export function App() {
         </button>
       </header>
 
-      <aside className="left" hidden={!prefs.showTree}>{model ? <TreePanel tree={model.tree} selectedRoot={root} onOpen={openRoot} onReveal={(n) => revealSource(n.source, true)} /> : <div className="muted pad">{projects?.length === 0 ? 'No projects. Create one with “+ Project” or show a hidden one from the “…” menu.' : 'Loading model…'}</div>}</aside>
+      <aside className="left" hidden={!prefs.showTree}>{model ? <TreePanel tree={model.tree} selectedRoot={root} onOpen={navigate} onReveal={(n) => revealSource(n.source, true)} /> : <div className="muted pad">{projects?.length === 0 ? 'No projects. Create one with “+ Project” or show a hidden one from the “…” menu.' : 'Loading model…'}</div>}</aside>
 
       <main className="center">
         <div className="toolbar">
@@ -499,7 +529,7 @@ export function App() {
             busy={busy}
             onSelect={onSelect}
             onToggle={toggleCollapsed}
-            onOpen={onOpen}
+            onOpen={navigate}
           />
           {error && (
             <div className="error" onClick={() => setError(null)} title="Dismiss">
