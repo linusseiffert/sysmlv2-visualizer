@@ -7,9 +7,13 @@ import { api, type ProjectSettings } from './api.ts';
 import { elk } from './elk.ts';
 import { DiagramView } from './DiagramView.tsx';
 import { LegendPanel } from './LegendPanel.tsx';
+import { NewProjectDialog } from './NewProjectDialog';
 import { ProjectMenu } from './ProjectMenu';
 import { TreePanel } from './TreePanel.tsx';
 import { EditorPanel, type RevealRequest } from './EditorPanel.tsx';
+
+/** How often the open project is checked for files changed outside the app. */
+const POLL_MS = 1000;
 
 const VIEWS: [string, string][] = [
   ['general', 'General'],
@@ -365,17 +369,52 @@ export function App() {
     c.toBlob((b) => b && download(b, `${diagram?.title ?? 'diagram'}-${view}.png`), 'image/png');
   };
 
-  const newProject = async () => {
-    const name = window.prompt('Project name:');
-    if (!name) return;
+  const [newOpen, setNewOpen] = useState(false);
+  const createProject = async (name: string, link?: string) => {
+    await api.createProject(name, link); // errors are shown in the dialog
+    setProjects((p) => [...(p ?? []), name].sort());
+    setProject(name);
+    setNewOpen(false);
+  };
+  const removeProject = async (name: string) => {
+    if (!window.confirm(`Remove the linked project "${name}"?\n\nOnly the link is removed; the folder and its files stay untouched.`)) return;
     try {
-      await api.createProject(name);
-      setProjects((p) => [...(p ?? []), name].sort());
-      setProject(name);
+      const r = await api.removeProject(name);
+      setProjects(r.projects);
+      setHiddenProjects(r.hidden);
+      if (project === name) setProject(r.projects[0]);
     } catch (e) {
       setError((e as Error).message);
     }
   };
+
+  // auto-refresh: files changed outside the app (IDE, mounted volume) are re-read and redrawn,
+  // keeping view, zoom and position
+  const [externalSeq, setExternalSeq] = useState(0);
+  const modelVersion = useRef<number | undefined>(undefined);
+  modelVersion.current = model?.version;
+  useEffect(() => {
+    if (!project) return;
+    let busyPoll = false;
+    const id = window.setInterval(async () => {
+      if (busyPoll || document.hidden || modelVersion.current === undefined) return;
+      busyPoll = true;
+      try {
+        const { version } = await api.version(project);
+        if (version !== modelVersion.current) {
+          const mi = await api.model(project);
+          if (mi.project !== project) return;
+          setModel(mi);
+          setExternalSeq((n) => n + 1);
+        }
+      } catch {
+        /* server busy or restarting: try again next tick */
+      } finally {
+        busyPoll = false;
+      }
+    }, POLL_MS);
+    return () => window.clearInterval(id);
+  }, [project]);
 
   /** Hide/show only changes the list; the files stay on the server. */
   const hideProject = async (name: string) => {
@@ -459,8 +498,20 @@ export function App() {
             <option key={p}>{p}</option>
           ))}
         </select>
-        <ProjectMenu project={project} hidden={hiddenProjects} onHide={hideProject} onShow={showProject} />
-        <button className="icon-btn" onClick={newProject} title="New project" aria-label="New project">
+        <ProjectMenu
+          project={project}
+          linked={!!model?.linkedTo}
+          hidden={hiddenProjects}
+          onHide={hideProject}
+          onShow={showProject}
+          onRemove={removeProject}
+        />
+        {model?.linkedTo && (
+          <span className="linked-badge" title={`Linked folder (read-only): ${model.linkedTo}`}>
+            linked
+          </span>
+        )}
+        <button className="icon-btn" onClick={() => setNewOpen(true)} title="New project" aria-label="New project">
           <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
             <path d="M6 1.5v9M1.5 6h9" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
           </svg>
@@ -594,6 +645,9 @@ export function App() {
           <EditorPanel
             project={project}
             files={model.files}
+            readOnly={!!model.readOnly}
+            linkedTo={model.linkedTo}
+            externalSeq={externalSeq}
             diagnostics={model.diagnostics}
             theme={prefs.theme}
             reveal={reveal}
@@ -642,6 +696,7 @@ export function App() {
           )}
         </div>
       </aside>
+      {newOpen && <NewProjectDialog onCreate={createProject} onClose={() => setNewOpen(false)} />}
     </div>
   );
 }

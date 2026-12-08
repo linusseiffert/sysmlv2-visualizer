@@ -2,13 +2,16 @@ import { useEffect, useRef, useState } from 'react';
 
 interface Props {
   project: string | undefined;
+  /** The current project is a linked folder (can be removed without touching the files). */
+  linked: boolean;
   hidden: string[];
   onHide: (project: string) => void;
   onShow: (project: string) => void;
+  onRemove: (project: string) => void;
 }
 
 /** Project options: hide the current project from the list, show hidden ones again. */
-export function ProjectMenu({ project, hidden, onHide, onShow }: Props) {
+export function ProjectMenu({ project, linked, hidden, onHide, onShow, onRemove }: Props) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -46,6 +49,18 @@ export function ProjectMenu({ project, hidden, onHide, onShow }: Props) {
           >
             Hide project “{project ?? '—'}”
           </button>
+          {linked && project && (
+            <button
+              role="menuitem"
+              onClick={() => {
+                setOpen(false);
+                onRemove(project);
+              }}
+              title="Removes the link only; the folder and its files are not touched"
+            >
+              Remove linked project “{project}”
+            </button>
+          )}
           <div className="menu-head">Hidden projects</div>
           {hidden.length === 0 && <div className="menu-note">None</div>}
           {hidden.map((h) => (

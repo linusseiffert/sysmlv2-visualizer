@@ -27,7 +27,11 @@ export const api = {
   hiddenProjects: () => req<string[]>('GET', '/api/hidden-projects'),
   setHidden: (project: string, hidden: boolean) =>
     req<{ projects: string[]; hidden: string[] }>('PUT', `${p(project)}/hidden`, JSON.stringify({ hidden })),
-  createProject: (name: string) => req<{ name: string }>('POST', '/api/projects', JSON.stringify({ name })),
+  createProject: (name: string, link?: string) => req<{ name: string }>('POST', '/api/projects', JSON.stringify({ name, link })),
+  removeProject: (project: string) => req<{ projects: string[]; hidden: string[] }>('DELETE', p(project)),
+  version: (project: string) => req<{ version: number }>('GET', `${p(project)}/version`),
+  linkInfo: () => req<{ enabled: boolean; root: string }>('GET', '/api/link'),
+  browse: (path: string) => req<{ path: string; dirs: string[]; files: string[] }>('GET', `/api/link/browse?path=${encodeURIComponent(path)}`),
   model: (project: string) => req<ModelInfo>('GET', `${p(project)}/model`),
   diagram: (project: string, view: string, element: string) =>
     req<Diagram>('GET', `${p(project)}/diagram?view=${encodeURIComponent(view)}&element=${encodeURIComponent(element)}`),

@@ -202,3 +202,30 @@ select { background: var(--panel); border: 1px solid var(--line); border-radius:
 .menu-pop button:hover:not(:disabled) { background: var(--accent-bg); }
 .menu-head { font-size: 11px; color: var(--ink-2); padding: 8px 8px 2px; border-top: 1px solid var(--line); margin-top: 4px; }
 .menu-note { font-size: 12px; color: var(--ink-2); padding: 3px 8px 5px; }
+
+/* dialogs */
+.modal-back { position: fixed; inset: 0; z-index: 50; background: rgba(0, 0, 0, 0.35); display: flex; align-items: flex-start; justify-content: center; padding-top: 10vh; }
+.modal { width: min(560px, 92vw); max-height: 80vh; overflow: auto; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 16px 18px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25); display: flex; flex-direction: column; gap: 10px; }
+.modal h2 { margin: 0; font-size: 15px; }
+.modal p { margin: 0; font-size: 12.5px; line-height: 1.45; }
+.modal .small { font-size: 11.5px; }
+.modal .err { color: var(--danger); }
+.modal code { font-size: 11.5px; }
+.seg { display: flex; }
+.seg button { border-radius: 0; margin-left: -1px; flex: 1; }
+.seg button:first-child { border-radius: 5px 0 0 5px; }
+.seg button:last-child { border-radius: 0 5px 5px 0; }
+.seg button.active { background: var(--accent-bg); border-color: var(--accent); position: relative; z-index: 1; }
+.crumbs { font-size: 12px; }
+.crumbs button { border: none; background: none; padding: 0; color: var(--accent); }
+.browser { border: 1px solid var(--line); border-radius: 5px; height: 220px; overflow: auto; display: flex; flex-direction: column; padding: 4px; }
+.browser .dir { border: none; background: none; text-align: left; padding: 4px 6px; border-radius: 4px; }
+.browser .dir:hover { background: var(--accent-bg); }
+.browser .file { padding: 3px 6px 3px 24px; font-size: 12px; color: var(--ink-2); }
+.browser .muted { padding: 6px; font-size: 12px; }
+.field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+.field input { padding: 5px 7px; border: 1px solid var(--line); border-radius: 5px; background: var(--bg); color: var(--ink); font: inherit; }
+.actions { display: flex; justify-content: flex-end; gap: 8px; }
+.actions .primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+.actions .primary:disabled { opacity: 0.5; }
+.linked-badge { font-size: 11px; color: var(--ink-2); border: 1px solid var(--line); border-radius: 10px; padding: 1px 7px; white-space: nowrap; }

@@ -68,6 +68,20 @@ You can create projects and files in the UI, or mount a host folder by replacing
       - ./data:/data        # then put your models in ./data/projects/<project-name>/
 ```
 
+**Edit in your IDE, view in the app (linked folders).** Instead of copying files into the data
+folder, a folder on your machine can be linked: the app reads its `.sysml`/`.kerml` files in place
+(including sub-folders), shows them read-only, and redraws the open diagram about a second after
+you save a file in your IDE. Choose the folder below which you want to link, in a `.env` file next
+to `docker-compose.yml`:
+
+```sh
+SYSML_LINK_ROOT=/home/me/models     # mounted read-only into the container as /host
+```
+
+Then restart (`docker compose up -d`) and use **+ Project → Link a folder**. Removing a linked
+project (… menu) only removes the link. Anyone who can reach the port can read the model files
+below that folder; when running locally without Docker, set `LINK_ROOT` instead.
+
 **Configuration** (environment variables)
 
 | Variable | Default (image) | Meaning |
@@ -77,6 +91,8 @@ You can create projects and files in the UI, or mount a host folder by replacing
 | `EXAMPLES_DIR` | `/app/examples` | Projects copied into an empty data folder |
 | `SYSML_LIBRARY` | `/app/vendor/sysml.library` | SysML v2 standard library |
 | `STATIC_DIR` | `/app/static` | Built frontend |
+| `LINK_ROOT` | `/host` | Folder whose sub-folders can be linked as read-only projects (disabled if missing) |
+| `LINK_ROOT_LABEL` | value of `LINK_ROOT` | How that folder is shown in the UI (the host path behind the mount) |
 
 To build against a different Pilot Implementation release, pass the build args
 `PILOT_RELEASE` (e.g. `2026-09.1`) and `PILOT_KERNEL_VERSION` (e.g. `0.63.1`).
@@ -124,6 +140,9 @@ Main REST endpoints:
 | Method and path | Purpose |
 |---|---|
 | `GET /api/projects` | List projects (without hidden ones) |
+| `GET /api/link`, `GET /api/link/browse?path=` | Linking enabled?; folders and model files below the link root |
+| `POST /api/projects` `{"name", "link"}` | Create a project (linked to a folder if `link` is given); `DELETE /api/projects/{p}` removes a linked project |
+| `GET /api/projects/{p}/version` | Model version; re-reads the files if they changed on disk (used for auto-refresh) |
 | `GET /api/hidden-projects`, `PUT /api/projects/{p}/hidden` `{"hidden": true}` | List hidden projects; hide or show a project (files are kept) |
 | `GET /api/projects/{p}/model` | Model tree, files and diagnostics |
 | `GET /api/projects/{p}/diagram?view=general\|interconnection\|action\|sequence\|case&element=<qualified name>` | Diagram graph as JSON |

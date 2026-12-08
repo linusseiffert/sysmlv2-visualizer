@@ -13,6 +13,11 @@ export interface RevealRequest {
 interface Props {
   project: string;
   files: string[];
+  /** Linked folder: the editor only shows the files. */
+  readOnly: boolean;
+  linkedTo?: string;
+  /** Increments when files were changed outside the app: open files are re-read. */
+  externalSeq: number;
   diagnostics: Diagnostic[];
   theme: 'light' | 'dark';
   reveal: RevealRequest | null;
@@ -23,7 +28,7 @@ interface Props {
 
 const SAVE_DELAY = 600;
 
-export function EditorPanel({ project, files, diagnostics, theme, reveal, onSaved, onCursor, onError }: Props) {
+export function EditorPanel({ project, files, readOnly, linkedTo, externalSeq, diagnostics, theme, reveal, onSaved, onCursor, onError }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const editor = useRef<monaco.editor.IStandaloneCodeEditor | null>(null);
   const models = useRef(new Map<string, monaco.editor.ITextModel>());
@@ -64,6 +69,33 @@ export function EditorPanel({ project, files, diagnostics, theme, reveal, onSave
   }, []);
 
   useEffect(() => monaco.editor.setTheme(theme === 'dark' ? 'vs-dark' : 'vs'), [theme]);
+  useEffect(() => editor.current?.updateOptions({ readOnly, readOnlyMessage: { value: 'Linked folder: edit this file in your IDE; the app updates when you save.' } }), [readOnly]);
+
+  // files changed outside the app: re-read the open ones (unless they have unsaved edits here),
+  // drop deleted ones
+  useEffect(() => {
+    if (!externalSeq) return;
+    const ed = editor.current;
+    for (const [f, m] of [...models.current]) {
+      if (!files.includes(f)) {
+        if (ed?.getModel() === m) ed.setModel(null);
+        m.dispose();
+        models.current.delete(f);
+        continue;
+      }
+      if (timer.current && fileRef.current === f) continue; // local edits win, they are saved next
+      api.readFile(project, f).then((text) => {
+        if (m.isDisposed() || m.getValue() === text) return;
+        const view = ed?.getModel() === m ? ed.saveViewState() : null;
+        suppress.current = true;
+        m.setValue(text);
+        suppress.current = false;
+        if (view) ed!.restoreViewState(view);
+      }).catch(() => {});
+    }
+    if (fileRef.current && !files.includes(fileRef.current)) setFile(files[0] ?? null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [externalSeq]);
 
   // project switch: drop models
   useEffect(() => {
@@ -190,8 +222,10 @@ export function EditorPanel({ project, files, diagnostics, theme, reveal, onSave
             {counts(f)}
           </button>
         ))}
-        <button className="tab add" onClick={newFile} title="New file">+</button>
-        <span className="save-state">{saving === 'saving' ? 'Saving…' : saving === 'pending' ? 'Editing…' : 'Saved'}</span>
+        {!readOnly && <button className="tab add" onClick={newFile} title="New file">+</button>}
+        <span className="save-state" title={linkedTo}>
+          {readOnly ? 'Read-only · linked folder' : saving === 'saving' ? 'Saving…' : saving === 'pending' ? 'Editing…' : 'Saved'}
+        </span>
       </div>
       <div className="editor-host" ref={host} />
       {diagnostics.length > 0 && (

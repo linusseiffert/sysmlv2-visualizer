@@ -94,6 +94,9 @@ export interface ModelInfo {
   project: string;
   version: number;
   files: string[];
+  /** Linked project: the folder its files are read from (read-only in the app). */
+  linkedTo?: string;
+  readOnly?: boolean;
   tree: TreeNode[];
   diagnostics: Diagnostic[];
   parseMs: number;

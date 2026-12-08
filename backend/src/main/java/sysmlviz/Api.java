@@ -21,11 +21,17 @@ public final class Api {
   private final ProjectStore store;
   private final ModelService model;
   private final Path staticDir;
+  private final String linkLabel;
 
   public Api(ProjectStore store, ModelService model, Path staticDir) {
+    this(store, model, staticDir, "");
+  }
+
+  public Api(ProjectStore store, ModelService model, Path staticDir, String linkLabel) {
     this.store = store;
     this.model = model;
     this.staticDir = staticDir;
+    this.linkLabel = linkLabel == null ? "" : linkLabel;
   }
 
   public void handle(HttpExchange ex) {
@@ -53,10 +59,20 @@ public final class Api {
       if (method.equals("GET")) { json(ex, 200, store.visibleProjects()); return; }
       if (method.equals("POST")) {
         JsonObject body = JsonParser.parseString(body(ex)).getAsJsonObject();
-        store.create(body.get("name").getAsString());
-        json(ex, 201, Map.of("name", body.get("name").getAsString()));
+        String name = body.get("name").getAsString();
+        if (body.has("link") && !body.get("link").isJsonNull()) store.createLinked(name, body.get("link").getAsString());
+        else store.create(name);
+        json(ex, 201, Map.of("name", name));
         return;
       }
+    }
+    if (path.equals("/api/link") && method.equals("GET")) {
+      json(ex, 200, Map.of("enabled", store.linkingEnabled(), "root", linkLabel));
+      return;
+    }
+    if (path.equals("/api/link/browse") && method.equals("GET")) {
+      json(ex, 200, store.browse(query(ex).getOrDefault("path", "")));
+      return;
     }
     if (path.equals("/api/hidden-projects") && method.equals("GET")) { json(ex, 200, store.hidden()); return; }
     if (path.equals("/api/render") && method.equals("POST")) { render(ex); return; }
@@ -66,6 +82,16 @@ public final class Api {
     String project = decode(m.group(1));
     String rest = m.group(2) == null ? "" : m.group(2);
 
+    if (rest.isEmpty() && method.equals("DELETE")) {
+      store.removeLinked(project);
+      json(ex, 200, Map.of("projects", store.visibleProjects(), "hidden", store.hidden()));
+      return;
+    }
+    // cheap change check for auto-refresh: re-reads the model if files changed on disk
+    if (rest.equals("/version") && method.equals("GET")) {
+      json(ex, 200, Map.of("version", model.withProject(project, s -> s.version)));
+      return;
+    }
     if (rest.equals("/hidden") && method.equals("PUT")) {
       JsonObject b = JsonParser.parseString(body(ex)).getAsJsonObject();
       store.setHidden(project, b.get("hidden").getAsBoolean());
@@ -130,8 +156,17 @@ public final class Api {
 
   // ------------------------------------------------------------------ model → DTO
 
-  private static Dto.ModelInfo modelInfo(ModelService.Snapshot s, boolean withTree) {
+  private Dto.ModelInfo modelInfo(ModelService.Snapshot s, boolean withTree) {
     Dto.ModelInfo mi = new Dto.ModelInfo();
+    try {
+      String link = store.linkOf(s.project);
+      if (link != null) {
+        mi.readOnly = true;
+        mi.linkedTo = linkLabel.isEmpty() ? link : linkLabel.replaceAll("/+$", "") + "/" + link;
+      }
+    } catch (java.io.IOException e) {
+      // not linked
+    }
     mi.project = s.project;
     mi.version = s.version;
     mi.files = new ArrayList<>(s.resources.keySet());

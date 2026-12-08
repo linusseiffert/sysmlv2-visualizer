@@ -108,7 +108,7 @@ public final class ModelService extends org.omg.sysml.io.SysMLUtil {
     Snapshot s = new Snapshot();
     s.project = project;
     s.fingerprint = fp;
-    s.dir = store.existing(project);
+    s.dir = store.modelDir(project);
     s.version = ++versionCounter;
     long t0 = System.currentTimeMillis();
     for (String rel : store.files(project)) {

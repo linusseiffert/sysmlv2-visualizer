@@ -32,6 +32,9 @@ public final class Dto {
     public List<TreeNode> tree;
     public List<Diagnostic> diagnostics;
     public long parseMs, validateMs;
+    /** Linked project: files are read in place from this folder (shown with the link root label). */
+    public String linkedTo;
+    public boolean readOnly;
   }
 
   /** A diagram as a flat node/edge list; the client filters, lays out and renders it. */
