@@ -109,6 +109,8 @@ export function App() {
   const [diagram, setDiagram] = useState<Diagram | null>(null);
   const [dstate, setDstate] = useState<DiagramState>({ collapsed: [], hiddenKinds: [], hiddenEdgeKinds: [] });
   const [layout, setLayout] = useState<LaidOut | null>(null);
+  /** Project, view and root the shown layout belongs to: a new one is fitted to the window. */
+  const [layoutKey, setLayoutKey] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
@@ -203,17 +205,23 @@ export function App() {
   useEffect(() => {
     if (!graph) return;
     const opts: LayoutOptions = { routing: prefs.routing, bundle: prefs.bundle, labels: prefs.labels, direction: prefs.direction, lanes: prefs.lanes };
+    // the old layout stays visible until the new one is ready, so the fit waits for this key
+    const key = `${project}|${diagram?.view}|${diagram?.rootId}`;
+    const show = (lo: LaidOut) => {
+      setLayout(lo);
+      setLayoutKey(key);
+    };
     if (graph.view === 'sequence' && !graph.overview) {
       // sequence diagrams have their own (synchronous, fast) layout
       const lo = layoutSequence(graph, opts);
-      setLayout(lo);
+      show(lo);
       prevLayout.current = lo;
       return;
     }
     if (prefs.lock && prevLayout.current) {
       const r = reuseLayout(prevLayout.current, graph, opts);
       if (r) {
-        setLayout(r);
+        show(r);
         return;
       }
     }
@@ -222,7 +230,7 @@ export function App() {
     (graph.overview ? layoutOverview(graph, opts, elk()) : layoutGraph(graph, opts, elk()))
       .then((lo) => {
         if (seq !== layoutSeq.current) return;
-        setLayout(lo);
+        show(lo);
         prevLayout.current = lo;
       })
       .catch((e) => setError(`Layout failed: ${e.message ?? e}`))
@@ -525,7 +533,7 @@ export function App() {
             theme={prefs.theme}
             edgeColors={settings.edgeColors}
             highlight={highlight}
-            fitKey={`${project}|${view}|${root}`}
+            fitKey={layoutKey}
             busy={busy}
             onSelect={onSelect}
             onToggle={toggleCollapsed}
