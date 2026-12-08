@@ -3,6 +3,9 @@ services:
     build: .
     image: sysmlviz:latest
     ports:
+      # "<host port>:8080" - the left number is the port on your machine, the right one stays 8080
+      # (the app inside the container). E.g. "8082:8080" serves the app at http://localhost:8082.
+      # Prefix 127.0.0.1: ("127.0.0.1:8082:8080") so only this machine can reach it.
       - "8080:8080"
     volumes:
       # projects created in the app, settings, hidden projects (./data/projects/<name>)

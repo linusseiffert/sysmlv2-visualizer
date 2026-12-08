@@ -83,7 +83,10 @@ services:
     image: sysmlviz:latest
     container_name: sysmlviz
     ports:
-      - "127.0.0.1:8080:8080"        # only this machine; use "8080:8080" to allow other machines
+      # "<host port>:8080": change only the left number to use another port on your machine,
+      # e.g. "127.0.0.1:8082:8080" -> http://localhost:8082 (the app inside always listens on 8080).
+      # 127.0.0.1: = only this machine; "8080:8080" allows other machines too.
+      - "127.0.0.1:8080:8080"
     volumes:
       - ./data:/data                 # projects created in the app, settings, hidden projects
       - /home/me/models:/host        # optional: folders below this one can be linked as projects
@@ -100,7 +103,7 @@ docker compose logs -f        # server log
 docker compose down           # stop
 ```
 
-Open <http://localhost:8080>. On first start the empty `./data` folder is seeded with the example
+Open <http://localhost:8080> (or the host port you chose). On first start the empty `./data` folder is seeded with the example
 project `vehicle`. If you don't need it, hide or delete it from the "…" menu; it is copied only
 once and does not come back (delete `data/projects/.examples-seeded` to get it again).
 
