@@ -9,6 +9,7 @@ interface Props {
   hidden: string[];
   onHide: (project: string) => void;
   onShow: (project: string) => void;
+  /** Delete the project (linked: only the link). */
   onRemove: (project: string) => void;
   onWritable: (project: string, writable: boolean) => void;
 }
@@ -65,16 +66,17 @@ export function ProjectMenu({ project, linked, readOnly, hidden, onHide, onShow,
               {readOnly ? '☐' : '☑'} Allow editing in the app (read-write)
             </button>
           )}
-          {linked && project && (
+          {project && (
             <button
               role="menuitem"
+              className="danger"
               onClick={() => {
                 setOpen(false);
                 onRemove(project);
               }}
-              title="Removes the link only; the folder and its files are not touched"
+              title={linked ? 'Removes the link only; the folder and its files are not touched' : 'Deletes the project and all its files'}
             >
-              Remove linked project “{project}”
+              {linked ? `Remove linked project “${project}”…` : `Delete project “${project}”…`}
             </button>
           )}
           <div className="menu-head">Hidden projects</div>

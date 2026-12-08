@@ -385,7 +385,12 @@ export function App() {
     }
   };
   const removeProject = async (name: string) => {
-    if (!window.confirm(`Remove the linked project "${name}"?\n\nOnly the link is removed; the folder and its files stay untouched.`)) return;
+    const linked = name === project && !!model?.linkedTo;
+    const files = name === project && model ? model.files.length : undefined;
+    const msg = linked
+      ? `Remove the linked project "${name}"?\n\nOnly the link is removed; the folder and its files stay untouched.`
+      : `Delete the project "${name}"${files !== undefined ? ` and its ${files} file${files === 1 ? '' : 's'}` : ''} permanently?\n\nThis cannot be undone. (To only take it out of the list, use "Hide project" instead.)`;
+    if (!window.confirm(msg)) return;
     try {
       const r = await api.removeProject(name);
       setProjects(r.projects);

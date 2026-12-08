@@ -120,15 +120,17 @@ public final class ProjectStore {
 
   public boolean isLinked(String project) throws IOException { return linkOf(project) != null; }
 
-  /** Removes a linked project (its settings); the linked folder is not touched. */
-  public void removeLinked(String project) throws IOException {
-    if (!isLinked(project)) throw new HttpError(400, "only linked projects can be removed here");
-    setHidden(project, false);
+  /**
+   * Deletes a project: for a linked project only the link and its settings (the linked folder is
+   * not touched), otherwise the project folder with all its files.
+   */
+  public void delete(String project) throws IOException {
     Path d = existing(project);
-    try (Stream<Path> s = Files.list(d)) {
-      for (Path p : s.toList()) Files.delete(p); // link.json, project.json
+    setHidden(project, false);
+    try (Stream<Path> s = Files.walk(d)) {
+      // deepest first; walk does not follow symlinks, so nothing outside the folder is removed
+      for (Path p : s.sorted(Comparator.reverseOrder()).toList()) Files.delete(p);
     }
-    Files.delete(d);
   }
 
   /** Where the model files of a project are: its own folder or the linked one. */
@@ -343,9 +345,19 @@ public final class ProjectStore {
     return Files.isRegularFile(p) ? Files.readString(p) : "{}";
   }
 
-  /** Copies the examples into a data dir without projects; hidden projects count, so they never come back. */
+  /** Marks that the examples were copied once; deleted examples are not copied again. */
+  private static final String SEEDED = ".examples-seeded";
+
+  /**
+   * Copies the examples into a data dir on its first start. Hidden or deleted projects never come
+   * back: the copy happens only once (an existing data dir with projects counts as seeded).
+   */
   public void seedIfEmpty(Path examplesDir) throws IOException {
-    if (examplesDir == null || !Files.isDirectory(examplesDir) || !projects().isEmpty()) return;
+    Path marker = root.resolve(SEEDED);
+    if (Files.exists(marker)) return;
+    boolean fresh = projects().isEmpty();
+    Files.writeString(marker, "examples were copied (or projects existed); delete this file to copy them again\n");
+    if (examplesDir == null || !Files.isDirectory(examplesDir) || !fresh) return;
     try (Stream<Path> s = Files.list(examplesDir)) {
       for (Path ex : s.filter(Files::isDirectory).toList()) {
         Path target = root.resolve(ex.getFileName().toString());

@@ -92,6 +92,14 @@ public final class ModelService extends org.omg.sysml.io.SysMLUtil {
     return call(() -> fn.apply(ensureLoaded(project, true)));
   }
 
+  /** Drops the loaded model of a project that is about to be deleted. */
+  public void forget(String project) throws Exception {
+    call(() -> {
+      if (current != null && current.project.equals(project)) unloadCurrent();
+      return null;
+    });
+  }
+
   private <T> T call(Callable<T> c) throws Exception {
     try {
       return thread.submit(c).get(120, TimeUnit.SECONDS);

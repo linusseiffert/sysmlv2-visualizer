@@ -48,8 +48,8 @@ and generates diagrams in a notation close to the SysML v2 standard. Nothing has
   place and redraws the open diagram about a second after you save in your IDE (view, zoom and
   position stay). Linked projects are read-only or read-write, switchable per project. Changes
   made outside the app are picked up for every project.
-- **Projects:** create empty or linked projects in the UI; hide projects you don't need (such as
-  the vehicle example) from the "…" menu.
+- **Projects:** create empty or linked projects in the UI; hide or delete projects you don't need
+  (such as the vehicle example) from the "…" menu.
 - **Export:** SVG and PNG from the browser. PDF and server-side export are planned.
 - Light and dark themes, a model tree with search, and hover tooltips plus a details panel showing documentation.
 
@@ -101,7 +101,8 @@ docker compose down           # stop
 ```
 
 Open <http://localhost:8080>. On first start the empty `./data` folder is seeded with the example
-project `vehicle` (hide it from the "…" menu if you don't need it).
+project `vehicle`. If you don't need it, hide or delete it from the "…" menu; it is copied only
+once and does not come back (delete `data/projects/.examples-seeded` to get it again).
 
 Relative paths in a compose file are resolved against the folder the file is in, so you can also
 start it from anywhere with `docker compose -f /path/to/docker-compose.yml up -d`.
@@ -127,6 +128,8 @@ repository and reads the link folder from `SYSML_LINK_ROOT` in a `.env` file nex
     does not overwrite it but reloads it.
   - Append `:ro` to the `/host` mount to rule out writing altogether.
   - **Remove linked project** ("…" menu) only removes the link; the folder is not touched.
+- **Deleting** a project of the app ("…" menu → **Delete project**) removes its folder with all
+  files permanently; **Hide project** only takes it out of the list.
 
 **Configuration** (environment variables)
 
@@ -189,7 +192,7 @@ Main REST endpoints:
 |---|---|
 | `GET /api/projects` | List projects (without hidden ones) |
 | `GET /api/link`, `GET /api/link/browse?path=` | Linking enabled?; folders and model files below the link root |
-| `POST /api/projects` `{"name", "link", "writable"}` | Create a project (linked to a folder if `link` is given); `DELETE /api/projects/{p}` removes a linked project |
+| `POST /api/projects` `{"name", "link", "writable"}` | Create a project (linked to a folder if `link` is given); `DELETE /api/projects/{p}` deletes a project (a linked one: only the link) |
 | `PUT /api/projects/{p}/link` `{"writable": true}` | Switch a linked project between read-only and read-write |
 | `GET /api/projects/{p}/version` | Model version; re-reads the files if they changed on disk (used for auto-refresh) |
 | `GET /api/hidden-projects`, `PUT /api/projects/{p}/hidden` `{"hidden": true}` | List hidden projects; hide or show a project (files are kept) |

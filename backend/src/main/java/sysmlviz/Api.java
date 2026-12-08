@@ -84,7 +84,8 @@ public final class Api {
     String rest = m.group(2) == null ? "" : m.group(2);
 
     if (rest.isEmpty() && method.equals("DELETE")) {
-      store.removeLinked(project);
+      model.forget(project);
+      store.delete(project);
       json(ex, 200, Map.of("projects", store.visibleProjects(), "hidden", store.hidden()));
       return;
     }
