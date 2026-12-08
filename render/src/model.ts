@@ -32,6 +32,8 @@ export interface DiagramNode {
   type?: string;
   multiplicity?: string;
   definition?: boolean;
+  /** Swimlane (performing part) in the action flow view. */
+  lane?: string;
   inherited?: boolean;
   conjugated?: boolean;
   reference?: boolean;
@@ -58,6 +60,8 @@ export interface Diagram {
   view: string;
   rootId: string;
   title?: string;
+  /** Explanation shown with the diagram (e.g. how a sequence was derived). */
+  note?: string;
   version: number;
   nodes: DiagramNode[];
   edges: DiagramEdge[];

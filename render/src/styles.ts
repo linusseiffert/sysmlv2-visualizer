@@ -7,7 +7,7 @@
 // dependency-like kinds are neutral grey, dashed, and always carry their «keyword».
 // Identity is therefore never colour-alone: dash pattern, arrowheads and labels differ.
 
-export type EdgeGroup = 'structural' | 'interconnection' | 'traceability' | 'behavioral';
+export type EdgeGroup = 'structural' | 'interconnection' | 'traceability' | 'behavioral' | 'case';
 export type ColorSlot = 'c1' | 'c2' | 'c3' | 'neutral';
 export type Marker =
   | 'none'
@@ -31,6 +31,8 @@ export interface EdgeStyle {
   keyword?: string;
   /** In top-down layouts the target is placed above the source (e.g. specialization). */
   upward?: boolean;
+  /** Drawing aid, not a model relationship: not listed in the legend/filter. */
+  hidden?: boolean;
 }
 
 const S = (s: EdgeStyle) => s;
@@ -55,11 +57,17 @@ export const EDGE_STYLES: EdgeStyle[] = [
   S({ kind: 'allocate', group: 'traceability', label: 'Allocate', color: 'neutral', dash: '5 4', sourceMarker: 'none', targetMarker: 'arrowOpen', keyword: 'allocate' }),
   S({ kind: 'dependency', group: 'traceability', label: 'Dependency', color: 'neutral', dash: '5 4', sourceMarker: 'none', targetMarker: 'arrowOpen' }),
   // behavioral
-  S({ kind: 'succession', group: 'behavioral', label: 'Succession', color: 'c1', sourceMarker: 'none', targetMarker: 'arrowOpen' }),
+  // control flow (succession, transition) shares one hue; flows in the same diagram use c1
+  S({ kind: 'succession', group: 'behavioral', label: 'Succession', color: 'c2', sourceMarker: 'none', targetMarker: 'arrowOpen' }),
   S({ kind: 'transition', group: 'behavioral', label: 'Transition', color: 'c2', sourceMarker: 'none', targetMarker: 'arrowOpen' }),
   S({ kind: 'message', group: 'behavioral', label: 'Message', color: 'c3', sourceMarker: 'none', targetMarker: 'arrowFilled' }),
+  S({ kind: 'derivedMessage', group: 'behavioral', label: 'Message (derived)', color: 'c3', dash: '6 3', sourceMarker: 'none', targetMarker: 'arrowFilled' }),
   S({ kind: 'perform', group: 'behavioral', label: 'Perform', color: 'neutral', dash: '5 4', sourceMarker: 'none', targetMarker: 'arrowOpen', keyword: 'perform' }),
   S({ kind: 'include', group: 'behavioral', label: 'Include', color: 'neutral', dash: '5 4', sourceMarker: 'none', targetMarker: 'arrowOpen', keyword: 'include' }),
+  // cases
+  S({ kind: 'association', group: 'case', label: 'Actor association', color: 'c1', sourceMarker: 'none', targetMarker: 'none' }),
+  // drawing aids
+  S({ kind: 'lifeline', group: 'behavioral', label: 'Lifeline', color: 'neutral', dash: '6 4', width: 1.2, sourceMarker: 'none', targetMarker: 'none', hidden: true }),
 ];
 
 export const EDGE_GROUPS: { group: EdgeGroup; label: string }[] = [
@@ -67,6 +75,7 @@ export const EDGE_GROUPS: { group: EdgeGroup; label: string }[] = [
   { group: 'interconnection', label: 'Interconnection' },
   { group: 'traceability', label: 'Traceability' },
   { group: 'behavioral', label: 'Behavioral' },
+  { group: 'case', label: 'Cases' },
 ];
 
 const BY_KIND = new Map(EDGE_STYLES.map((s) => [s.kind, s]));
@@ -97,7 +106,13 @@ export const NODE_KINDS: { kind: string; label: string }[] = [
   { kind: 'state', label: 'States' },
   { kind: 'requirement', label: 'Requirements' },
   { kind: 'constraint', label: 'Constraints' },
+  { kind: 'control', label: 'Control nodes' },
   { kind: 'usecase', label: 'Use cases' },
+  { kind: 'case', label: 'Analysis / verification cases' },
+  { kind: 'subject', label: 'Subjects' },
+  { kind: 'actor', label: 'Actors' },
+  { kind: 'lifeline', label: 'Lifelines' },
+  { kind: 'activation', label: 'Activations' },
   { kind: 'allocation', label: 'Allocations' },
   { kind: 'occurrence', label: 'Occurrences' },
   { kind: 'view', label: 'Views' },

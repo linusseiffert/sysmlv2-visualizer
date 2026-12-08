@@ -1,8 +1,8 @@
 // SVG rendering of a laid-out diagram as a tiny virtual DOM. The browser maps it to React
 // elements (keyed, so position changes animate); exports serialize it to a string.
 
-import type { LaidOut, LEdge, LNode, LPort, Pt } from './layout.ts';
-import { G } from './layout.ts';
+import type { LaidOut, LEdge, LLane, LNode, LPort, Pt } from './layout.ts';
+import { G, shapeOf } from './layout.ts';
 import { edgeStyle, EDGE_STYLES, type Marker, type Theme } from './styles.ts';
 import { FONT_FAMILY, textWidth } from './text.ts';
 
@@ -166,10 +166,73 @@ function packageTabWidth(n: LNode): number {
   return Math.min(n.w, Math.max(60, textWidth(name?.text ?? '', name?.size ?? G.nameSize, true) + 16));
 }
 
+function nodeGroup(n: LNode, hl: boolean | undefined, parts: VNode[]): VNode {
+  const v = n.node;
+  return h('g', {
+    class: `node kind-${v.kind}${v.inherited ? ' inherited' : ''}${hl ? ' hl' : ''}`, 'data-key': `n:${n.id}`, 'data-node': n.id,
+    'data-element': v.elementId, transform: `translate(${r1(n.x)},${r1(n.y)})`, opacity: v.inherited ? 0.78 : undefined,
+  }, parts);
+}
+
+/** Control nodes: start (dot), done (bullseye), fork/join (bar), decide/merge (diamond). */
+function renderControl(n: LNode, p: Palette, hl: boolean | undefined): VNode {
+  const stroke = hl ? p.highlight : p.ink;
+  const w = n.w, hh = n.h;
+  const parts: VNode[] = [];
+  switch (n.node.keyword) {
+    case 'start':
+      parts.push(h('circle', { class: 'box', cx: w / 2, cy: hh / 2, r: w / 2, fill: p.ink, stroke, 'stroke-width': hl ? 2.5 : 0 }));
+      break;
+    case 'done':
+      parts.push(
+        h('circle', { class: 'box', cx: w / 2, cy: hh / 2, r: w / 2 - 0.75, fill: p.surface, stroke, 'stroke-width': 1.5 }),
+        h('circle', { cx: w / 2, cy: hh / 2, r: w / 2 - 5, fill: p.ink }),
+      );
+      break;
+    case 'fork':
+    case 'join':
+      parts.push(h('rect', { class: 'box', width: w, height: hh, rx: 1.5, fill: p.ink, stroke, 'stroke-width': hl ? 2.5 : 0 }));
+      break;
+    default:
+      parts.push(h('path', { class: 'box', d: `M${w / 2},0 L${w},${hh / 2} L${w / 2},${hh} L0,${hh / 2} Z`, fill: p.surface, stroke, 'stroke-width': hl ? 2.5 : 1.3 }));
+  }
+  return nodeGroup(n, hl, parts);
+}
+
+/** Use case ellipse and actor stick figure, with the name. */
+function renderFigure(n: LNode, p: Palette, hl: boolean | undefined): VNode {
+  const stroke = hl ? p.highlight : p.border;
+  const sw = hl ? 2.5 : 1.2;
+  const name = n.content.header[0];
+  const text = (yy: number) =>
+    h('text', {
+      x: r1(n.w / 2), y: r1(yy), 'text-anchor': 'middle', 'font-size': name.size, 'font-weight': 700,
+      'font-style': name.italic ? 'italic' : undefined, fill: p.ink,
+    }, [name.text]);
+  if (shapeOf(n.node) === 'ellipse')
+    return nodeGroup(n, hl, [
+      h('ellipse', { class: 'box', cx: r1(n.w / 2), cy: r1(n.h / 2), rx: r1(n.w / 2), ry: r1(n.h / 2), fill: p.surface, stroke, 'stroke-width': sw }),
+      text(n.h / 2 + name.size * 0.35),
+    ]);
+  const cx = n.w / 2;
+  return nodeGroup(n, hl, [
+    h('rect', { class: 'box', width: r1(n.w), height: r1(n.h), fill: 'transparent', stroke: 'none' }),
+    h('path', {
+      d: `M${cx},16 V34 M${cx - 13},22 H${cx + 13} M${cx},34 L${cx - 11},48 M${cx},34 L${cx + 11},48`,
+      stroke, 'stroke-width': sw + 0.3, fill: 'none', 'stroke-linecap': 'round',
+    }),
+    h('circle', { cx, cy: 9, r: 7, fill: p.surface, stroke, 'stroke-width': sw + 0.3 }),
+    text(n.h - 4),
+  ]);
+}
+
 function renderNode(n: LNode, p: Palette, o: RenderOptions): VNode {
   const v = n.node;
   const c = n.content;
   const hl = o.highlight?.has(v.elementId);
+  const shape = shapeOf(v);
+  if (shape === 'control') return renderControl(n, p, hl);
+  if (shape === 'ellipse' || shape === 'actor') return renderFigure(n, p, hl);
   const parts: VNode[] = [];
   const stroke = hl ? p.highlight : p.border;
   const sw = hl ? 2.5 : 1.2;
@@ -185,7 +248,8 @@ function renderNode(n: LNode, p: Palette, o: RenderOptions): VNode {
   } else {
     parts.push(
       h('rect', {
-        class: 'box', x: 0, y: 0, width: r1(n.w), height: r1(n.h), rx: v.definition ? 0 : 8,
+        class: 'box', x: 0, y: 0, width: r1(n.w), height: r1(n.h),
+        rx: v.definition || v.kind === 'subject' ? 0 : shape === 'activation' ? 3 : 8,
         fill: n.container ? p.containerFill : p.surface, stroke, 'stroke-width': sw,
         'stroke-dasharray': v.reference ? '6 3' : undefined,
       }),
@@ -226,14 +290,15 @@ function renderNode(n: LNode, p: Palette, o: RenderOptions): VNode {
     y += 2;
   }
   // collapse badge: +/- for nodes with tree children
-  if (v.childCount > 0 && !isPkg)
+  // collapse toggles are UI-only: not part of exported files
+  if (v.childCount > 0 && !isPkg && !o.standalone)
     parts.push(
       h('g', { class: 'toggle', 'data-toggle': v.id, transform: `translate(${r1(n.w - 16)},4)` }, [
         h('rect', { width: 12, height: 12, rx: 2, fill: p.surface, stroke: p.ink2, 'stroke-width': 0.8 }),
         h('path', { d: v.collapsed ? 'M3,6 H9 M6,3 V9' : 'M3,6 H9', stroke: p.ink, 'stroke-width': 1.3 }),
       ]),
     );
-  else if (v.childCount > 0 && isPkg)
+  else if (v.childCount > 0 && isPkg && !o.standalone)
     parts.push(
       // right of the name tab, so it never covers the package name
       h('g', { class: 'toggle', 'data-toggle': v.id, transform: `translate(${r1(Math.min(n.w - 14, packageTabWidth(n) + 4))},3)` }, [
@@ -241,10 +306,28 @@ function renderNode(n: LNode, p: Palette, o: RenderOptions): VNode {
         h('path', { d: v.collapsed ? 'M3,6 H9 M6,3 V9' : 'M3,6 H9', stroke: p.ink, 'stroke-width': 1.3 }),
       ]),
     );
-  return h('g', {
-    class: `node kind-${v.kind}${v.inherited ? ' inherited' : ''}${hl ? ' hl' : ''}`, 'data-key': `n:${n.id}`, 'data-node': n.id,
-    'data-element': v.elementId, transform: `translate(${r1(n.x)},${r1(n.y)})`, opacity: v.inherited ? 0.78 : undefined,
-  }, parts);
+  return nodeGroup(n, hl, parts);
+}
+
+function renderLane(l: LLane, i: number, p: Palette, down: boolean): VNode {
+  const parts: VNode[] = [
+    h('rect', { x: r1(l.x), y: r1(l.y), width: r1(l.w), height: r1(l.h), fill: i % 2 ? p.packageFill : 'none', opacity: 0.7 }),
+  ];
+  if (i > 0)
+    parts.push(
+      down
+        ? h('line', { x1: r1(l.x), x2: r1(l.x), y1: r1(l.y), y2: r1(l.y + l.h), stroke: p.ink2, 'stroke-width': 0.8, 'stroke-dasharray': '4 3' })
+        : h('line', { x1: r1(l.x), x2: r1(l.x + l.w), y1: r1(l.y), y2: r1(l.y), stroke: p.ink2, 'stroke-width': 0.8, 'stroke-dasharray': '4 3' }),
+    );
+  parts.push(
+    down
+      ? h('text', { x: r1(l.x + l.w / 2), y: r1(l.y + 14), 'text-anchor': 'middle', 'font-size': 11, 'font-weight': 700, fill: p.ink2 }, [l.label])
+      : h('text', {
+          x: 0, y: 0, 'text-anchor': 'middle', 'font-size': 11, 'font-weight': 700, fill: p.ink2,
+          transform: `translate(${r1(l.x + 13)},${r1(l.y + l.h / 2)}) rotate(-90)`,
+        }, [l.label]),
+  );
+  return h('g', { class: 'lane', 'data-key': `l:${l.container}:${l.label}` }, parts);
 }
 
 function portArrow(port: LPort): string | undefined {
@@ -305,10 +388,21 @@ export function renderSvg(lo: LaidOut, o: RenderOptions): VNode {
   const children: VNode[] = [
     h('defs', {}, markerDefs(kinds, p, idPrefix)),
     h('rect', { class: 'bg', x: 0, y: 0, width: W, height: H, fill: p.surface }),
-    h('g', { class: 'nodes' }, nodes.map((n) => renderNode(n, p, o))),
-    h('g', { class: 'edges' }, lo.edges.map((e) => renderEdge(e, p, o, idPrefix, lo.options.routing))),
+    // sequence lifelines run behind the activations
+    h('g', { class: 'lifelines' }, lo.edges.filter((e) => e.edge.kind === 'lifeline').map((e) => renderEdge(e, p, o, idPrefix, lo.options.routing))),
+    h('g', { class: 'nodes' }, nodes.flatMap((n) => {
+      // lane bands sit on their container, below its children
+      const bands = (lo.lanes ?? []).filter((l) => l.container === n.id);
+      return [renderNode(n, p, o), ...bands.map((l, i) => renderLane(l, i, p, (lo.options.direction ?? 'down') === 'down'))];
+    })),
+    h('g', { class: 'edges' }, lo.edges.filter((e) => e.edge.kind !== 'lifeline').map((e) => renderEdge(e, p, o, idPrefix, lo.options.routing))),
     h('g', { class: 'ports' }, lo.ports.map((pt) => renderPort(pt, p, o))),
   ];
+  if (lo.note)
+    children.push(
+      h('g', { class: 'note' }, lo.note.lines.map((t, i) =>
+        h('text', { x: r1(lo.note!.x), y: r1(lo.note!.y + 11 + i * lh(11)), 'font-size': 11, 'font-style': 'italic', fill: p.ink2 }, [t]))),
+    );
   if (o.title) children.unshift(h('title', {}, [o.title]));
   return h('svg', {
     xmlns: o.standalone ? 'http://www.w3.org/2000/svg' : undefined,

@@ -34,7 +34,7 @@ function Swatch({ st, color }: { st: EdgeStyle; color: string }) {
 
 export function LegendPanel(p: Props) {
   const theme = p.theme === 'dark' ? DARK : LIGHT;
-  const presentEdges = EDGE_STYLES.filter((s) => p.edgeKinds.has(s.kind));
+  const presentEdges = EDGE_STYLES.filter((s) => p.edgeKinds.has(s.kind) && !s.hidden);
   const presentKinds = NODE_KINDS.filter((k) => p.nodeKinds.has(k.kind));
   return (
     <div className="legend">

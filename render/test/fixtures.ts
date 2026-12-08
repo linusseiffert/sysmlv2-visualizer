@@ -51,3 +51,53 @@ export function general(): Diagram {
 }
 
 export const ALL = { maxDepth: 99, collapsed: new Set<string>(), hiddenKinds: new Set<string>(), hiddenEdgeKinds: new Set<string>(), compact: false };
+
+/** Action flow: start → a1 (out pin) → fork → a2, a3 → join → done; flows between pins; lanes per performer. */
+export function actionFlow(): Diagram {
+  return {
+    view: 'action', rootId: 'r', version: 1,
+    nodes: [
+      node('r', 'action', 0, { container: true, keyword: 'action def' }),
+      node('r.start', 'control', 1, { parent: 'r', treeParent: 'r', keyword: 'start' }),
+      node('r.a1', 'action', 1, { parent: 'r', treeParent: 'r', lane: 'ui' }),
+      node('r.a1.out', 'port', 1, { parent: 'r.a1', treeParent: 'r', direction: 'out', keyword: 'parameter' }),
+      node('r.f', 'control', 1, { parent: 'r', treeParent: 'r', keyword: 'fork' }),
+      node('r.a2', 'action', 1, { parent: 'r', treeParent: 'r', lane: 'core' }),
+      node('r.a2.in', 'port', 1, { parent: 'r.a2', treeParent: 'r', direction: 'in', keyword: 'parameter' }),
+      node('r.a3', 'action', 1, { parent: 'r', treeParent: 'r', lane: 'store' }),
+      node('r.j', 'control', 1, { parent: 'r', treeParent: 'r', keyword: 'join' }),
+      node('r.done', 'control', 1, { parent: 'r', treeParent: 'r', keyword: 'done' }),
+    ],
+    edges: [
+      { id: 's1', kind: 'succession', source: 'r.start', target: 'r.a1' },
+      { id: 's2', kind: 'succession', source: 'r.a1', target: 'r.f' },
+      { id: 's3', kind: 'succession', source: 'r.f', target: 'r.a2' },
+      { id: 's4', kind: 'succession', source: 'r.f', target: 'r.a3' },
+      { id: 's5', kind: 'succession', source: 'r.a2', target: 'r.j' },
+      { id: 's6', kind: 'succession', source: 'r.a3', target: 'r.j' },
+      { id: 's7', kind: 'succession', source: 'r.j', target: 'r.done' },
+      { id: 'fl', kind: 'flow', source: 'r.a1.out', target: 'r.a2.in', label: 'Data' },
+    ],
+  };
+}
+
+/** Derived sequence: three lifelines, four activations in time order, three messages. */
+export function sequence(): Diagram {
+  return {
+    view: 'sequence', rootId: 'S', version: 1, note: 'Derived from the action flow.',
+    nodes: [
+      node('L:a', 'lifeline', 0, { keyword: 'part', type: 'A' }),
+      node('L:b', 'lifeline', 0, { keyword: 'part', type: 'B' }),
+      node('L:c', 'lifeline', 0, { keyword: 'part', type: 'C' }),
+      node('A:1', 'activation', 1, { treeParent: 'L:a', type: 'Acquire' }),
+      node('A:2', 'activation', 1, { treeParent: 'L:b', type: 'Determine' }),
+      node('A:3', 'activation', 1, { treeParent: 'L:c', type: 'Present' }),
+      node('A:4', 'activation', 1, { treeParent: 'L:a', type: 'Store' }),
+    ],
+    edges: [
+      { id: 'm1', kind: 'derivedMessage', source: 'A:1', target: 'A:2', label: 'data' },
+      { id: 'm2', kind: 'derivedMessage', source: 'A:2', target: 'A:3', label: 'state' },
+      { id: 'm3', kind: 'derivedMessage', source: 'A:2', target: 'A:4', label: 'state' },
+    ],
+  };
+}

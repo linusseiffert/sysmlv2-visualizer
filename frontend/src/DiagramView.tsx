@@ -169,6 +169,7 @@ export function DiagramView({ layout, theme, edgeColors, highlight, fitKey, busy
         <span>{Math.round(view.k * 100)}%</span>
       </div>
       {!layout && !busy && <div className="empty">Select an element in the model tree to open a diagram.</div>}
+      {layout && !busy && layout.nodes.length === 0 && <div className="empty">Nothing to show in this view for the selected element (or everything is filtered out).</div>}
     </div>
   );
 }

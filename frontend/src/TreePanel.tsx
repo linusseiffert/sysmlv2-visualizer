@@ -8,8 +8,17 @@ interface Props {
   onReveal: (n: TreeNode) => void;
 }
 
-const VIEW_SHORT: Record<string, string> = { general: 'G', interconnection: 'I' };
-const VIEW_TITLE: Record<string, string> = { general: 'General view', interconnection: 'Interconnection view' };
+const VIEW_SHORT: Record<string, string> = { general: 'G', interconnection: 'I', action: 'A', sequence: 'S', case: 'C' };
+const VIEW_TITLE: Record<string, string> = {
+  general: 'General view', interconnection: 'Interconnection view', action: 'Action flow view', sequence: 'Sequence view', case: 'Case view',
+};
+
+/** View opened by clicking a tree row: the most specific one for the element kind. */
+function defaultView(n: TreeNode): string {
+  const prefer: Record<string, string> = { part: 'interconnection', action: 'action', usecase: 'case', case: 'case' };
+  const v = prefer[n.kind];
+  return v && n.views.includes(v) ? v : n.views[0];
+}
 
 export function TreePanel({ tree, selectedRoot, onOpen, onReveal }: Props) {
   const [query, setQuery] = useState('');
@@ -38,7 +47,7 @@ export function TreePanel({ tree, selectedRoot, onOpen, onReveal }: Props) {
         <div
           className={`tree-row${selectedRoot === n.id ? ' selected' : ''}`}
           style={{ paddingLeft: 6 + depth * 14 }}
-          onClick={() => n.views.length && onOpen(n.id, n.views.includes('interconnection') && n.kind === 'part' ? 'interconnection' : n.views[0])}
+          onClick={() => n.views.length && onOpen(n.id, defaultView(n))}
           title={`${n.keyword} ${n.name ?? ''}`}
         >
           <span

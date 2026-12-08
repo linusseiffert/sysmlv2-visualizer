@@ -37,6 +37,8 @@ public final class Dto {
   /** A diagram as a flat node/edge list; the client filters, lays out and renders it. */
   public static final class Diagram {
     public String view, rootId, title;
+    /** Short explanation shown with the diagram (e.g. how a sequence was derived). */
+    public String note;
     public long version;
     public List<Node> nodes = new ArrayList<>();
     public List<Edge> edges = new ArrayList<>();
@@ -53,6 +55,8 @@ public final class Dto {
     public String treeParent;
     /** Hierarchy level used by the depth slider (1 = first level below the diagram root). */
     public int depth;
+    /** Swimlane (performing part) of an action in the action flow view. */
+    public String lane;
     /** Filter/style category: package, part, port, item, attribute, action, state, ... */
     public String kind;
     public String keyword, name, shortName, type, multiplicity;

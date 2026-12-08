@@ -18,10 +18,13 @@ easier in diagrams. This tool parses a multi-file SysML v2 project with the
 [OMG SysML v2 Pilot Implementation](https://github.com/Systems-Modeling/SysML-v2-Pilot-Implementation)
 and generates diagrams in a notation close to the SysML v2 standard. Nothing has to be drawn by hand.
 
-- **Views:** General view (packages, definitions, usages, specialization, typing, satisfy,
-  dependency, allocation) and Interconnection view (parts, ports with direction, connections,
-  interfaces, bindings, flows, including inherited structure marked `^`).
-  Requirements, Use case and Behavior views (state machines, action flows, sequence) are planned.
+- **Views:**
+  - *General*: packages, definitions, usages, specialization, typing, satisfy, dependency, allocation.
+  - *Interconnection*: parts, ports with direction, connections, interfaces, bindings and flows, including inherited structure marked `^`.
+  - *Action flow*: sub-actions with parameters as pins, start/done, fork/join, decide/merge, successions (with guards), flows and bindings; optional swimlanes per performing part.
+  - *Sequence*: lifelines, activations and messages. Explicit `message` declarations are used when present; otherwise the sequence is derived from an action: the parts that `perform` its actions become lifelines and flows between them become (dashed, marked) messages.
+  - *Cases*: use cases inside a subject boundary, actors, «include»; analysis and verification cases with subject, actors, objective and «verify».
+  - Requirements and state machine views are planned.
 - **Filter by connection type:** the legend doubles as the filter. Each connection type has its own
   colorblind-safe color on top of the standard line style and arrowheads, and colors can be
   changed per project.

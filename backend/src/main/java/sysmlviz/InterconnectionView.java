@@ -71,22 +71,6 @@ public final class InterconnectionView extends ViewSupport {
    * Types whose features count as the element's own: the element, its direct definitions and
    * the features it redefines. Features from supertypes of those are "inherited" (^).
    */
-  private static Set<Type> ownTypes(Type t) {
-    Set<Type> own = new HashSet<>();
-    Deque<Type> q = new ArrayDeque<>(List.of(t));
-    while (!q.isEmpty()) {
-      Type x = q.poll();
-      if (!own.add(x)) continue;
-      if (x instanceof Feature f) {
-        for (Type ty : f.getType()) {
-          own.add(ty);
-          if (ty instanceof ConjugatedPortDefinition c && c.getOriginalPortDefinition() != null) own.add(c.getOriginalPortDefinition());
-        }
-        for (Redefinition r : f.getOwnedRedefinition()) if (r.getRedefinedFeature() != null) q.add(r.getRedefinedFeature());
-      }
-    }
-    return own;
-  }
 
   private void compartments(Dto.Node n, Feature f) {
     if (f instanceof Type t) {

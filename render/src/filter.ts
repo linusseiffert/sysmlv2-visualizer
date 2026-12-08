@@ -32,6 +32,7 @@ export interface VisibleEdge extends DiagramEdge {
 
 export interface VisibleGraph {
   view: string;
+  note?: string;
   nodes: VisibleNode[];
   edges: VisibleEdge[];
   /** Deepest depth present in the diagram (for the slider range). */
@@ -141,6 +142,7 @@ export function filterDiagram(d: Diagram, opt: FilterOptions): VisibleGraph {
 
   return {
     view: d.view,
+    note: d.note,
     nodes: outNodes,
     edges: outEdges,
     maxDepthAvailable: maxDepthOf(d),

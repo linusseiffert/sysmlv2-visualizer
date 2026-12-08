@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  LIGHT, filterDiagram, layoutGraph, renderSvg, reuseLayout, toSvgString,
+  LIGHT, filterDiagram, layoutGraph, layoutSequence, renderSvg, reuseLayout, toSvgString,
   type Diagram, type LaidOut, type LayoutOptions, type ModelInfo, type Routing, type Source, type TreeNode,
 } from '@sysmlviz/render';
 import { api, type ProjectSettings } from './api.ts';
@@ -9,6 +9,14 @@ import { DiagramView } from './DiagramView.tsx';
 import { LegendPanel } from './LegendPanel.tsx';
 import { TreePanel } from './TreePanel.tsx';
 import { EditorPanel, type RevealRequest } from './EditorPanel.tsx';
+
+const VIEWS: [string, string][] = [
+  ['general', 'General'],
+  ['interconnection', 'Interconnection'],
+  ['action', 'Action flow'],
+  ['sequence', 'Sequence'],
+  ['case', 'Cases'],
+];
 
 // ------------------------------------------------------------------ persisted preferences
 
@@ -20,6 +28,7 @@ interface Prefs {
   labels: boolean;
   compact: boolean;
   lock: boolean;
+  lanes: boolean;
   editorHeight: number;
 }
 
@@ -31,6 +40,7 @@ const DEFAULT_PREFS: Prefs = {
   labels: true,
   compact: true,
   lock: false,
+  lanes: false,
   editorHeight: 300,
 };
 
@@ -167,7 +177,14 @@ export function App() {
   // layout (in the ELK worker); "lock" reuses the previous geometry when only hiding things
   useEffect(() => {
     if (!graph) return;
-    const opts: LayoutOptions = { routing: prefs.routing, bundle: prefs.bundle, labels: prefs.labels, direction: prefs.direction };
+    const opts: LayoutOptions = { routing: prefs.routing, bundle: prefs.bundle, labels: prefs.labels, direction: prefs.direction, lanes: prefs.lanes };
+    if (graph.view === 'sequence') {
+      // sequence diagrams have their own (synchronous, fast) layout
+      const lo = layoutSequence(graph, opts);
+      setLayout(lo);
+      prevLayout.current = lo;
+      return;
+    }
     if (prefs.lock && prevLayout.current) {
       const r = reuseLayout(prevLayout.current, graph, opts);
       if (r) {
@@ -185,7 +202,7 @@ export function App() {
       })
       .catch((e) => setError(`Layout failed: ${e.message ?? e}`))
       .finally(() => seq === layoutSeq.current && setBusy(false));
-  }, [graph, prefs.routing, prefs.bundle, prefs.labels, prefs.direction, prefs.lock]);
+  }, [graph, prefs.routing, prefs.bundle, prefs.labels, prefs.direction, prefs.lock, prefs.lanes]);
 
   // ------------------------------------------------------------------ interactions
 
@@ -312,7 +329,8 @@ export function App() {
   }, [selected, diagram]);
 
   const rootNode = model && root !== '$project' ? findTree(model.tree, root) : undefined;
-  const views = root === '$project' ? ['general'] : (rootNode?.views ?? [view]);
+  const hasCases = useMemo(() => !!model && model.tree.some((t) => t.views.includes('case')), [model]);
+  const views = root === '$project' ? (hasCases ? ['general', 'case'] : ['general']) : (rootNode?.views ?? [view]);
   const errors = model?.diagnostics.filter((d) => d.severity === 'error').length ?? 0;
 
   // editor split drag
@@ -337,11 +355,16 @@ export function App() {
             <option key={p}>{p}</option>
           ))}
         </select>
-        <button onClick={newProject} title="New project">＋</button>
+        <button className="icon-btn" onClick={newProject} title="New project" aria-label="New project">
+          <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+            <path d="M6 1.5v9M1.5 6h9" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+          </svg>
+          Project
+        </button>
         <div className="views">
-          {['general', 'interconnection'].map((v) => (
+          {VIEWS.map(([v, label]) => (
             <button key={v} className={view === v ? 'active' : ''} disabled={!views.includes(v)} onClick={() => setView(v)}>
-              {v === 'general' ? 'General' : 'Interconnection'}
+              {label}
             </button>
           ))}
         </div>
@@ -373,6 +396,7 @@ export function App() {
           </label>
           <button onClick={() => setDstate((s) => ({ ...s, collapsed: [] , depth: maxAvail }))} title="Show all levels">Expand all</button>
           <button onClick={() => setDstate((s) => ({ ...s, collapsed: [], depth: 1 }))} title="Show first level only">Collapse all</button>
+          {view !== 'sequence' && (<>
           <span className="sep" />
           <label>
             Routing
@@ -396,15 +420,23 @@ export function App() {
               <option value="bundle">Shared trunk</option>
             </select>
           </label>
+          </>)}
           <label className="check"><input type="checkbox" checked={prefs.labels} onChange={(e) => setPref('labels', e.target.checked)} />Labels</label>
           {view === 'general' && (
             <label className="check" title="Fold usages into their owner and draw definition-to-definition composition">
               <input type="checkbox" checked={prefs.compact} onChange={(e) => setPref('compact', e.target.checked)} />Compact
             </label>
           )}
-          <label className="check" title="Keep positions when hiding elements (no re-layout)">
-            <input type="checkbox" checked={prefs.lock} onChange={(e) => setPref('lock', e.target.checked)} />Lock layout
-          </label>
+          {view === 'action' && (
+            <label className="check" title="Arrange actions in swimlanes by the part that performs them">
+              <input type="checkbox" checked={prefs.lanes} onChange={(e) => setPref('lanes', e.target.checked)} />Swimlanes
+            </label>
+          )}
+          {view !== 'sequence' && (
+            <label className="check" title="Keep positions when hiding elements (no re-layout)">
+              <input type="checkbox" checked={prefs.lock} onChange={(e) => setPref('lock', e.target.checked)} />Lock layout
+            </label>
+          )}
         </div>
         <div className="diagram-area">
           <DiagramView

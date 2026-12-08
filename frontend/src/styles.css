@@ -179,3 +179,4 @@ select { background: var(--panel); border: 1px solid var(--line); border-radius:
 .doc { white-space: pre-wrap; margin: 8px 0; }
 .link { border: none; padding: 0; color: var(--accent); background: none; }
 .link:hover { text-decoration: underline; }
+.icon-btn { display: inline-flex; align-items: center; gap: 5px; }

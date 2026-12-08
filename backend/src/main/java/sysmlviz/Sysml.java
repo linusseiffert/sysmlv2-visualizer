@@ -42,6 +42,18 @@ public final class Sysml {
     return s;
   }
 
+  /** Source text of an element (e.g. a guard expression), whitespace collapsed. */
+  public static String text(Element e) {
+    ICompositeNode n = e == null ? null : NodeModelUtils.findActualNodeFor(e);
+    return n == null ? null : NodeModelUtils.getTokenText(n).replaceAll("\\s+", " ");
+  }
+
+  /** Element of the standard library (not of a user project). */
+  public static boolean isLibrary(EObject o) {
+    Resource r = o == null ? null : o.eResource();
+    return r != null && r.getURI() != null && r.getURI().toString().contains("sysml.library");
+  }
+
   public static String doc(Element e) {
     for (Documentation d : e.getDocumentation()) {
       String body = d.getBody();
@@ -60,7 +72,6 @@ public final class Sysml {
 
   // ---------------------------------------------------------------- classification
 
-  /** Textual keyword as written in SysML (e.g. "part def", "port", "flow"). */
   /**
    * True for usages that are referential in the model: an explicit "ref" or a non-composite feature
    * of a type. The pilot also reports package-level usages (no owning type) as non-composite, but
@@ -72,6 +83,7 @@ public final class Sysml {
     return u.getOwningType() != null && !u.isComposite();
   }
 
+  /** Textual keyword as written in SysML (e.g. "part def", "port", "flow"). */
   public static String keyword(Element e) {
     String c = e.eClass().getName();
     switch (c) {
@@ -107,6 +119,8 @@ public final class Sysml {
   public static String kind(Element e) {
     if (e instanceof org.omg.sysml.lang.sysml.Package) return "package";
     if (e instanceof UseCaseDefinition || e instanceof UseCaseUsage) return "usecase";
+    if (e instanceof CaseDefinition || e instanceof CaseUsage) return "case";
+    if (e instanceof ControlNode) return "control";
     if (e instanceof RequirementDefinition || e instanceof RequirementUsage
         || e instanceof ConcernDefinition || e instanceof ConcernUsage) return "requirement";
     if (e instanceof ConstraintDefinition || e instanceof ConstraintUsage) return "constraint";
@@ -131,14 +145,40 @@ public final class Sysml {
   /** Views that can be opened with this element as root. */
   public static List<String> views(Element e) {
     List<String> v = new ArrayList<>();
-    if (e instanceof org.omg.sysml.lang.sysml.Package) v.add("general");
-    else if (e instanceof Definition || e instanceof Usage) {
+    if (e instanceof org.omg.sysml.lang.sysml.Package p) {
       v.add("general");
-      if ((e instanceof PartDefinition || e instanceof PartUsage || e instanceof ItemDefinition
-          || e instanceof ItemUsage || e instanceof InterfaceDefinition)
-          && !(e instanceof ConnectorAsUsage)) v.add("interconnection");
+      if (containsCases(p)) v.add("case");
+    } else if (e instanceof Definition || e instanceof Usage) {
+      v.add("general");
+      if (e instanceof ConnectorAsUsage || e instanceof ControlNode || e instanceof TransitionUsage) return v;
+      if (e instanceof PartDefinition || e instanceof PartUsage || e instanceof ItemDefinition
+          || e instanceof ItemUsage || e instanceof InterfaceDefinition) v.add("interconnection");
+      if (e instanceof IncludeUseCaseUsage) {
+        // an include is a relationship: its use case has its own tree entry
+      } else if (e instanceof CaseDefinition || e instanceof CaseUsage) {
+        v.add("case");
+      } else if ((e instanceof ActionDefinition || e instanceof ActionUsage) && hasSubactions((Type) e)) {
+        v.add("action");
+        v.add("sequence");
+      } else if ((e instanceof PartDefinition || e instanceof PartUsage || e instanceof OccurrenceDefinition)
+          && SequenceView.hasExplicitMessages((Type) e)) v.add("sequence");
     }
     return v;
+  }
+
+  public static boolean containsCases(Namespace ns) {
+    for (Element m : ns.getOwnedMember()) {
+      if ((m instanceof CaseDefinition || m instanceof CaseUsage) && !(m instanceof IncludeUseCaseUsage)) return true;
+      if (m instanceof org.omg.sysml.lang.sysml.Package p && containsCases(p)) return true;
+    }
+    return false;
+  }
+
+  /** True if the action has (owned or inherited) sub-actions that are not control nodes. */
+  public static boolean hasSubactions(Type t) {
+    for (Feature f : t.getFeature())
+      if (ActionFlowView.isAction(f)) return true;
+    return false;
   }
 
   // ---------------------------------------------------------------- features
@@ -187,7 +227,7 @@ public final class Sysml {
     for (Type t : f.getType()) {
       if (t == null || t.getName() == null) continue;
       if (isProject.test(t)) return t.getName();
-      if (fallback == null && !(f instanceof PartUsage || f instanceof ItemUsage || f instanceof PortUsage
+      if (fallback == null && !"Anything".equals(t.getName()) && !(f instanceof PartUsage || f instanceof ItemUsage || f instanceof PortUsage
           || f instanceof ActionUsage || f instanceof StateUsage || f instanceof RequirementUsage)) fallback = t.getName();
     }
     return fallback;

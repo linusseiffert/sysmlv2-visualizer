@@ -143,5 +143,23 @@ abstract class ViewSupport {
     return keyword + "s";
   }
 
+  /** The type itself, its types and the features it redefines: what counts as "owned" (not inherited). */
+  protected static Set<Type> ownTypes(Type t) {
+    Set<Type> own = new HashSet<>();
+    Deque<Type> q = new ArrayDeque<>(List.of(t));
+    while (!q.isEmpty()) {
+      Type x = q.poll();
+      if (!own.add(x)) continue;
+      if (x instanceof Feature f) {
+        for (Type ty : f.getType()) {
+          own.add(ty);
+          if (ty instanceof ConjugatedPortDefinition c && c.getOriginalPortDefinition() != null) own.add(c.getOriginalPortDefinition());
+        }
+        for (Redefinition r : f.getOwnedRedefinition()) if (r.getRedefinedFeature() != null) q.add(r.getRedefinedFeature());
+      }
+    }
+    return own;
+  }
+
   public Dto.Diagram result() { return diagram; }
 }
