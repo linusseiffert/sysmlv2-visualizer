@@ -1,0 +1,7 @@
+sysmlv2-visualizer
+Copyright 2026 Linus Seiffert
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Builds and the Docker image include third-party software under their own licenses,
+see THIRD_PARTY_NOTICES.md.

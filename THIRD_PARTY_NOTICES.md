@@ -1,0 +1,31 @@
+# Third-party notices
+
+The source code in this repository is licensed under Apache-2.0 (see `LICENSE`). The following
+third-party components are **not** part of the repository. They are downloaded at build time
+and included in the built frontend (`frontend/dist`) and in the Docker image, each under its own license.
+
+## Backend (Docker image: `/app/vendor`)
+
+| Component | License | Source |
+|---|---|---|
+| OMG SysML v2 Pilot Implementation (Jupyter kernel release, includes the SysML v2 standard library) | EPL-2.0 | https://github.com/Systems-Modeling/SysML-v2-Pilot-Implementation |
+
+The pilot jar is a fat jar and also contains its own dependencies, among others Eclipse
+Xtext and EMF (EPL-2.0 / EPL-1.0), Google Guice and Gson (Apache-2.0), and ANTLR (BSD). The
+pilot license is shipped in the image as `/app/vendor/PILOT-LICENSE`. The corresponding
+source code is available at the URL above (release tag `2026-09.1` by default).
+
+## Frontend (bundled into `frontend/dist`)
+
+| Component | License | Source |
+|---|---|---|
+| elkjs (Eclipse Layout Kernel) | EPL-2.0 (chosen from "EPL-2.0 OR GPL-3.0-or-later") | https://github.com/kieler/elkjs |
+| Monaco Editor | MIT | https://github.com/microsoft/monaco-editor |
+| React, React DOM | MIT | https://github.com/facebook/react |
+
+elkjs is used unmodified. Its source code is available at the URL above.
+
+## Trademarks
+
+SysML and OMG are trademarks of the Object Management Group, Inc. This project is an
+independent tool and is not affiliated with or endorsed by the OMG.

@@ -30,6 +30,7 @@ COPY --from=backend /src/backend/vendor/sysml.library vendor/sysml.library
 COPY --from=backend /src/backend/build/sysmlviz.jar ./
 COPY --from=web /src/frontend/dist static
 COPY examples examples
+COPY LICENSE NOTICE THIRD_PARTY_NOTICES.md ./
 ENV PORT=8080 DATA_DIR=/data SYSML_LIBRARY=/app/vendor/sysml.library STATIC_DIR=/app/static EXAMPLES_DIR=/app/examples \
     JAVA_TOOL_OPTIONS="-Xss8m -XX:MaxRAMPercentage=75"
 VOLUME /data

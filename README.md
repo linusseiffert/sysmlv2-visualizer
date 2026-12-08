@@ -1,6 +1,15 @@
 # sysmlv2-visualizer
 
+[![CI](https://github.com/linusseiffert/sysmlv2-visualizer/actions/workflows/ci.yml/badge.svg)](https://github.com/linusseiffert/sysmlv2-visualizer/actions/workflows/ci.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+
 Automatic diagrams for textual SysML v2 models, served as a self-hosted web app with a REST API.
+
+| Interconnection view | General view |
+|---|---|
+| <img src="docs/images/interconnection.svg" alt="Interconnection view of the example vehicle: parts with ports, a fuel flow, an interface and a binding" width="300"> | <img src="docs/images/general.svg" alt="General view of the example vehicle package: definitions, composition, specialization, typing and satisfy relations" width="560"> |
+
+*Both diagrams are generated from [`examples/vehicle/vehicle.sysml`](examples/vehicle/vehicle.sysml) without any manual layout.*
 
 ## Purpose
 
@@ -38,7 +47,7 @@ and generates diagrams in a notation close to the SysML v2 standard. Nothing has
 - About 1 GB of RAM for the running container
 
 ```sh
-git clone <this repository> sysmlv2-visualizer
+git clone https://github.com/linusseiffert/sysmlv2-visualizer.git
 cd sysmlv2-visualizer
 docker compose up --build -d
 ```
@@ -68,7 +77,9 @@ You can create projects and files in the UI, or mount a host folder by replacing
 To build against a different Pilot Implementation release, pass the build args
 `PILOT_RELEASE` (e.g. `2026-09.1`) and `PILOT_KERNEL_VERSION` (e.g. `0.63.1`).
 
-There is no authentication: run it on a single machine or a trusted network.
+> [!WARNING]
+> There is no authentication: anyone who can reach the port can read and change all projects.
+> Run it on your own machine or a trusted network, not on the public internet.
 
 ## Local development
 
@@ -90,6 +101,7 @@ Useful commands:
 
 ```sh
 npm run typecheck           # TypeScript checks for render + frontend
+npm test                    # unit and layout-quality tests of the render engine (vitest)
 npm run build               # production build of the frontend (frontend/dist)
 node render/scripts/render-url.ts <project> <view> <elementId> out.svg   # render a diagram to SVG from the CLI
 ```
@@ -115,5 +127,12 @@ Main REST endpoints:
 
 ## License
 
-The OMG SysML v2 Pilot Implementation is downloaded at build time and is licensed under
-EPL-2.0 (its license is copied to `vendor/PILOT-LICENSE`).
+Licensed under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE).
+
+Third-party components are downloaded at build time and are not part of this repository: the
+OMG SysML v2 Pilot Implementation (EPL-2.0), elkjs (EPL-2.0), Monaco Editor and React (MIT). They
+are included in the built frontend and the Docker image under their own licenses, see
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+SysML and OMG are trademarks of the Object Management Group. This is an independent project, not
+affiliated with or endorsed by the OMG.
