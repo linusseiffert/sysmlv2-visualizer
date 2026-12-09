@@ -177,7 +177,8 @@ export function measure(n: VisibleNode): Content {
     return { header, compartments: [], width: Math.ceil(w + 18), headerHeight: height, height };
   }
   const header: TextRow[] = [];
-  if (n.kind !== 'package') header.push({ text: keywordText(n), size: G.keywordSize, muted: true });
+  // states inside a state machine are drawn with their name only (empty keyword)
+  if (n.kind !== 'package' && n.keyword) header.push({ text: keywordText(n), size: G.keywordSize, muted: true });
   header.push({ text: nameText(n), size: G.nameSize, bold: true, italic: n.isAbstract });
   const plain = (n.compartments ?? []).filter((c) => c.lines.length > 0);
   let width = 0;

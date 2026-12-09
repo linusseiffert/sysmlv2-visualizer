@@ -44,6 +44,11 @@ final class Views {
       }
       case "case" -> new CaseView(s).build(elementId, root);
       case "requirement" -> new RequirementView(s).build(elementId, root);
+      case "state" -> {
+        if (!(StateView.isStateMachine(root) || StateView.exhibitsStates(root)))
+          throw new HttpError(400, "state machine view needs a state with sub-states or a part that exhibits states");
+        yield new StateView(s).build(elementId, (Type) root);
+      }
       default -> throw new HttpError(400, "unknown view: " + view);
     };
   }

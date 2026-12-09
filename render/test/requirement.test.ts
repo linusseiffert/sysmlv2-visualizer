@@ -49,3 +49,30 @@ describe('requirements diagram', () => {
     expect(svg).toContain('^&lt;P-01&gt; power');
   });
 });
+
+describe('state machine diagram', () => {
+  it('keeps self transitions and draws regions dashed', async () => {
+    const d: Diagram = {
+      view: 'state', rootId: 'S', version: 1,
+      nodes: [
+        { id: 's', elementId: 'S', depth: 0, kind: 'state', keyword: 'state def', name: 'S', definition: true, container: true },
+        { id: 's.r', elementId: 'R', parent: 's', treeParent: 's', depth: 1, kind: 'region', keyword: 'region', name: 'r', container: true },
+        { id: 's.r.a', elementId: 'A', parent: 's.r', treeParent: 's.r', depth: 2, kind: 'state', keyword: '', name: 'a' },
+        { id: 's.r.b', elementId: 'B', parent: 's.r', treeParent: 's.r', depth: 2, kind: 'state', keyword: '', name: 'b' },
+      ],
+      edges: [
+        { id: 't1', kind: 'transition', source: 's.r.a', target: 's.r.b', label: 'Go [x > 0] / act' },
+        { id: 't2', kind: 'transition', source: 's.r.b', target: 's.r.b', label: 'Tick' },
+      ],
+    };
+    const g = filterDiagram(d, { ...ALL, compact: false });
+    expect(g.edges.map((e) => e.id).sort()).toEqual(['t1', 't2']);
+    const lo = await layoutGraph(g, { routing: 'orthogonal', bundle: false, labels: true }, elk);
+    expect(lo.edges.find((e) => e.edge.id === 't2')!.points.length).toBeGreaterThan(2);
+    // a state shows its name only (no «» keyword row)
+    expect(lo.nodes.find((n) => n.id === 's.r.a')!.content.header.map((r) => r.text)).toEqual(['a']);
+    const svg = toSvgString(renderSvg(lo, { theme: LIGHT, standalone: true }));
+    expect(svg).toContain('Go [x &gt; 0] / act');
+    expect(svg).toMatch(/kind-region[^>]*>\s*<rect[^>]*stroke-dasharray="5 4"/);
+  });
+});

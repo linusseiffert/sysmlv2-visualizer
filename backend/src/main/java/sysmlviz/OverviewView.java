@@ -100,7 +100,7 @@ final class OverviewView extends ViewSupport {
   private boolean worthShowing(Dto.Diagram d) {
     return switch (view) {
       case "sequence" -> d.edges.stream().anyMatch(x -> !x.kind.equals("lifeline"));
-      case "case", "requirement" -> !d.nodes.isEmpty();
+      case "case", "requirement", "state" -> !d.nodes.isEmpty();
       default -> d.nodes.size() > 1;
     };
   }

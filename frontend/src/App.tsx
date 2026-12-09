@@ -20,6 +20,7 @@ const VIEWS: [string, string][] = [
   ['general', 'General'],
   ['interconnection', 'Interconnection'],
   ['action', 'Action flow'],
+  ['state', 'State machine'],
   ['sequence', 'Sequence'],
   ['case', 'Cases'],
   ['requirement', 'Requirements'],

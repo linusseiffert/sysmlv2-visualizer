@@ -26,7 +26,7 @@ and generates diagrams in a notation close to the SysML v2 standard. Nothing has
   - *Cases*: use cases inside a subject boundary, actors, «include»; analysis and verification cases with subject, actors, objective and «verify».
   - Every view can be opened on every element, a package or the whole model. Where the element has no such diagram itself, the view shows the diagrams of all elements below it, one frame each, nested in their packages (elements already drawn inside another frame get none of their own).
   - *Requirements*: requirement trees (each requirement its own box with ID, name and its text wrapped to a few lines; sub-requirements joined by ⊕ containment lines), «satisfy» from parts, «verify» from verification cases, «derive», «refine» and dependencies. A requirement usage typed by a requirement definition shows the definition's sub-requirements as inherited (`^`), so a satisfy of the usage visibly covers them. A **Table** switch shows the same requirements as a sortable table (ID, name, text, satisfied by, verified by, with satisfy/verify of a containing requirement listed as "via …"), downloadable as CSV.
-  - A state machine view is planned.
+  - *State machine*: states with their sub-states nested inside, entry/do/exit actions, the initial transition from a start dot, final states, transitions labelled `trigger [guard] / effect` (self transitions included); the sub-states of a parallel state are drawn as dashed regions. Opened on a part, it shows the state machines the part exhibits.
 - **Filter by connection type:** the legend doubles as the filter. Each connection type has its own
   colorblind-safe color on top of the standard line style and arrowheads, and colors can be
   changed per project.
@@ -229,7 +229,7 @@ Main REST endpoints:
 | `GET /api/projects/{p}/version` | Model version; re-reads the files if they changed on disk (used for auto-refresh) |
 | `GET /api/hidden-projects`, `PUT /api/projects/{p}/hidden` `{"hidden": true}` | List hidden projects; hide or show a project (files are kept) |
 | `GET /api/projects/{p}/model` | Model tree, files and diagnostics |
-| `GET /api/projects/{p}/diagram?view=general\|interconnection\|action\|sequence\|case\|requirement&element=<qualified name>` | Diagram graph as JSON |
+| `GET /api/projects/{p}/diagram?view=general\|interconnection\|action\|sequence\|state\|case\|requirement&element=<qualified name>` | Diagram graph as JSON |
 | `GET/PUT/DELETE /api/projects/{p}/files/{path}` | Read or write model files (a write re-parses the model; header `X-Base-Hash` refuses the write with 409 if the file changed meanwhile) |
 | `POST /api/render?view=&element=` | Stateless: SysML text in, diagram JSON out |
 

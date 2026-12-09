@@ -253,9 +253,11 @@ function renderNode(n: LNode, p: Palette, o: RenderOptions): VNode {
     parts.push(
       h('rect', {
         class: 'box', x: 0, y: 0, width: r1(n.w), height: r1(n.h),
-        rx: v.definition || v.kind === 'subject' ? 0 : shape === 'activation' ? 3 : 8,
-        fill: n.container ? p.containerFill : p.surface, stroke, 'stroke-width': sw,
-        'stroke-dasharray': v.reference ? '6 3' : undefined,
+        rx: v.definition || v.kind === 'subject' || v.kind === 'region' ? 0 : shape === 'activation' ? 3 : v.kind === 'state' ? 12 : 8,
+        // regions of a parallel state: dashed separators around each region
+        fill: v.kind === 'region' ? 'none' : n.container ? p.containerFill : p.surface, stroke: v.kind === 'region' && !hl ? p.ink2 : stroke,
+        'stroke-width': v.kind === 'region' && !hl ? 1 : sw,
+        'stroke-dasharray': v.reference ? '6 3' : v.kind === 'region' ? '5 4' : undefined,
       }),
     );
   }

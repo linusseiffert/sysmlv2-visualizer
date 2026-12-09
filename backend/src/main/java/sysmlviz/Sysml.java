@@ -153,6 +153,7 @@ public final class Sysml {
       v.add("general");
       if (e instanceof ConnectorAsUsage || e instanceof ControlNode || e instanceof TransitionUsage) return v;
       if (RequirementView.isRequirement(e)) v.add("requirement");
+      if (StateView.isStateMachine(e) || StateView.exhibitsStates(e)) v.add("state");
       if (e instanceof PartDefinition || e instanceof PartUsage || e instanceof ItemDefinition
           || e instanceof ItemUsage || e instanceof InterfaceDefinition) v.add("interconnection");
       if (e instanceof IncludeUseCaseUsage) {

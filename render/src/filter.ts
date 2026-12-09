@@ -119,7 +119,8 @@ export function filterDiagram(d: Diagram, opt: FilterOptions): VisibleGraph {
     if (opt.hiddenEdgeKinds.has(e.kind)) continue;
     const s = lift(e.source);
     const t = lift(e.target);
-    if (!s || !t || s === t) continue;
+    // a self transition is kept; an edge that only becomes a loop by lifting is dropped
+    if (!s || !t || (s === t && (e.source !== e.target || s !== e.source))) continue;
     const lifted = s !== e.source || t !== e.target;
     if (lifted) {
       // an edge from a port to its own (collapsed) owner, or into a container it sits on, carries no information

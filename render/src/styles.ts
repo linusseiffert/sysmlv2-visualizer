@@ -106,6 +106,7 @@ export const NODE_KINDS: { kind: string; label: string }[] = [
   { kind: 'connection', label: 'Connections' },
   { kind: 'action', label: 'Actions' },
   { kind: 'state', label: 'States' },
+  { kind: 'region', label: 'Regions' },
   { kind: 'requirement', label: 'Requirements' },
   { kind: 'constraint', label: 'Constraints' },
   { kind: 'control', label: 'Control nodes' },
