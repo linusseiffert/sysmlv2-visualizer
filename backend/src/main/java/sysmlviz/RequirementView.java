@@ -88,6 +88,10 @@ public final class RequirementView extends ViewSupport {
 
   /** Text (doc, wrapped in the box), subject and require/assume constraints of a requirement. */
   private void text(Dto.Node n, Type r) {
+    // a usage without its own text states the text of its definition (vehicleMass : MassRequirement)
+    if (n.doc == null && r instanceof RequirementUsage)
+      for (Type t : ((Feature) r).getType())
+        if (t instanceof RequirementDefinition && isProject.test(t) && (n.doc = Sysml.doc(t)) != null) break;
     if (n.doc != null) {
       Dto.Compartment c = compartment(n, "text");
       c.wrap = true;
