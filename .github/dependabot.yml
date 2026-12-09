@@ -1,0 +1,21 @@
+# Weekly update PRs, grouped per ecosystem so there is one PR each instead of one per package.
+# The pilot implementation (parser) is pinned in backend/fetch-pilot.sh and updated by hand.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    groups:
+      actions: { patterns: ["*"] }
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: weekly }
+    groups:
+      npm-minor-patch:
+        update-types: [minor, patch]
+    open-pull-requests-limit: 5
+  - package-ecosystem: docker
+    directory: /
+    schedule: { interval: weekly }
+    groups:
+      images: { patterns: ["*"] }
