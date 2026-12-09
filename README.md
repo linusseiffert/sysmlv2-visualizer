@@ -45,6 +45,9 @@ and generates diagrams in a notation close to the SysML v2 standard. Nothing has
   auto-save. Diagram and text are linked both ways: clicking an element shows its source, and the
   cursor position highlights the element in the diagram. The model tree and the editor can be
   hidden (**Tree** / **Code**) to give the diagram more room.
+  Autocomplete offers the project's names, standard library names (after `ISQ::` only its
+  members) and keywords; Ctrl+click or F12 goes to the definition (standard library files open
+  as read-only tabs); hovering a name shows its kind, qualified name, type and doc.
 - **Edit in your IDE:** link a folder on your machine as a project. The app reads the files in
   place and redraws the open diagram about a second after you save in your IDE (view, zoom and
   position stay). Linked projects are read-only or read-write, switchable per project. Changes
@@ -231,6 +234,7 @@ Main REST endpoints:
 | `GET /api/projects/{p}/model` | Model tree, files and diagnostics |
 | `GET /api/projects/{p}/diagram?view=general\|interconnection\|action\|sequence\|state\|case\|requirement&element=<qualified name>` | Diagram graph as JSON; with `format=svg\|pdf` the finished file (see below) |
 | `GET/PUT/DELETE /api/projects/{p}/files/{path}` | Read or write model files (a write re-parses the model; header `X-Base-Hash` refuses the write with 409 if the file changed meanwhile) |
+| `GET /api/projects/{p}/names[?library=1]`, `GET /api/projects/{p}/definition?file=&offset=`, `GET /api/library/file?path=` | Editor help: names for autocomplete; definition and hover info at a position; a standard library file |
 | `POST /api/render?view=&element=` | Stateless: SysML text in, diagram JSON (or with `format=svg\|pdf` a file) out |
 
 **File export parameters** (all optional, for `format=svg|pdf`): `depth` (levels shown, default all),
