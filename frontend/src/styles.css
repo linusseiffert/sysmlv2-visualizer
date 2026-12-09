@@ -43,22 +43,29 @@ select { background: var(--panel); border: 1px solid var(--line); border-radius:
 .app {
   display: grid; height: 100vh;
   grid-template-columns: 270px minmax(0, 1fr) 280px;
-  grid-template-rows: 44px minmax(0, 1fr);
+  grid-template-rows: minmax(44px, auto) minmax(0, 1fr);
   grid-template-areas: 'top top top' 'left center right';
 }
 .topbar {
   grid-area: top; display: flex; align-items: center; gap: 8px; padding: 0 12px;
-  background: var(--panel); border-bottom: 1px solid var(--line);
+  background: var(--panel); border-bottom: 1px solid var(--line); min-width: 0;
+  /* too narrow for one row: wrap instead of cutting off buttons */
+  flex-wrap: wrap; row-gap: 4px; padding-top: 4px; padding-bottom: 4px;
 }
+.topbar > * { flex-shrink: 0; }
+.topbar > .title, .topbar > .spacer { flex-shrink: 1; }
+/* narrower windows: tighter header (it wraps when it still does not fit) */
+@media (max-width: 1400px) { .topbar .linked-badge, .topbar .btn-label, .brand { display: none; } }
+@media (max-width: 1320px) { .views button { padding-left: 7px; padding-right: 7px; } .topbar { gap: 5px; padding-left: 8px; padding-right: 8px; } }
 .brand { font-weight: 700; margin-right: 6px; }
 .views { display: flex; margin-left: 8px; }
 .views button { border-radius: 0; margin-left: -1px; }
 .views button:first-child { border-radius: 5px 0 0 5px; }
 .views button:last-child { border-radius: 0 5px 5px 0; }
 .views button.active { background: var(--accent-bg); border-color: var(--accent); position: relative; z-index: 1; }
-.title { font-weight: 600; margin-left: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.title { font-weight: 600; margin-left: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
 .spacer { flex: 1; }
-.stats { color: var(--ink-2); font-size: 12px; white-space: nowrap; }
+.stats { color: var(--ink-2); font-size: 12px; white-space: nowrap; margin-left: auto; }
 .status { font-size: 12px; padding: 1px 8px; border-radius: 10px; background: var(--panel-2); color: var(--ink-2); }
 .status.bad { color: #fff; background: var(--danger); }
 
@@ -131,8 +138,8 @@ select { background: var(--panel); border: 1px solid var(--line); border-radius:
 }
 .zoom { position: absolute; right: 10px; bottom: 10px; display: flex; gap: 4px; align-items: center; }
 .zoom span { color: var(--ink-2); font-size: 12px; min-width: 40px; text-align: right; }
-.empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--ink-2); }
-.error {
+.empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--ink-2); background: var(--bg); z-index: 2; }
+.error-toast {
   position: absolute; left: 12px; bottom: 12px; max-width: 60%; background: var(--danger); color: #fff;
   padding: 6px 10px; border-radius: 6px; cursor: pointer; z-index: 6;
 }

@@ -185,12 +185,14 @@ export function EditorPanel({ project, files, readOnly, linkedTo, externalSeq, d
     models.current.forEach((m) => m.dispose());
     models.current.clear();
     base.current.clear();
+    loading.current.clear();
     setLibFiles([]);
     setFile(null);
   }, [project]);
 
+  // no file open, or one of the previous project (its file list arrives after the switch)
   useEffect(() => {
-    if (!file && files.length) setFile(files[0]);
+    if (files.length && (!file || (!file.startsWith(LIB) && !files.includes(file)))) setFile(files[0]);
   }, [files, file]);
 
   /** Replaces a model's text with the file on disk, keeping the view if it is open. */
@@ -237,13 +239,27 @@ export function EditorPanel({ project, files, readOnly, linkedTo, externalSeq, d
     return m;
   };
 
-  const getModel = async (f: string) => {
+  /** Loads in progress: parallel requests for one file (tab switch + reveal) share one load. */
+  const loading = useRef(new Map<string, Promise<monaco.editor.ITextModel>>());
+
+  const getModel = (f: string): Promise<monaco.editor.ITextModel> => {
     if (f.startsWith(LIB)) return getLibModel(f.slice(LIB.length));
-    let m = models.current.get(f);
-    if (m) return m;
+    const m = models.current.get(f);
+    if (m) return Promise.resolve(m);
+    let p = loading.current.get(f);
+    if (!p) {
+      p = loadModel(f).finally(() => loading.current.delete(f));
+      loading.current.set(f, p);
+    }
+    return p;
+  };
+
+  const loadModel = async (f: string) => {
     const text = await api.readFile(project, f);
+    const existing = models.current.get(f);
+    if (existing) return existing;
     base.current.set(f, textHash(text));
-    m = monaco.editor.createModel(text, 'sysml', monaco.Uri.parse(`inmemory://${encodeURIComponent(project)}/${f}`));
+    const m = monaco.editor.createModel(text, 'sysml', monaco.Uri.parse(`inmemory://${encodeURIComponent(project)}/${f}`));
     m.onDidChangeContent(() => {
       if (suppress.current) return;
       setSaving('pending');
@@ -255,6 +271,7 @@ export function EditorPanel({ project, files, readOnly, linkedTo, externalSeq, d
       }, SAVE_DELAY);
     });
     models.current.set(f, m);
+    applyMarkers(f, m);
     return m;
   };
 
@@ -276,10 +293,11 @@ export function EditorPanel({ project, files, readOnly, linkedTo, externalSeq, d
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [file, project]);
 
-  // diagnostics → markers
-  useEffect(() => {
-    for (const [f, m] of models.current) {
-      const markers = diagnostics
+  // diagnostics → markers (also for files loaded later: the effect may run before they exist)
+  const diagRef = useRef(diagnostics);
+  diagRef.current = diagnostics;
+  const applyMarkers = (f: string, m: monaco.editor.ITextModel) => {
+      const markers = diagRef.current
         .filter((d) => d.file === f)
         .map((d) => {
           const s = m.getPositionAt(d.offset);
@@ -294,7 +312,10 @@ export function EditorPanel({ project, files, readOnly, linkedTo, externalSeq, d
           };
         });
       monaco.editor.setModelMarkers(m, 'sysml', markers);
-    }
+  };
+  useEffect(() => {
+    for (const [f, m] of models.current) if (!f.startsWith(LIB)) applyMarkers(f, m);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [diagnostics, file]);
 
   // diagram → text

@@ -151,6 +151,8 @@ export function App() {
   useEffect(() => {
     api.projects().then((ps) => {
       setProjects(ps);
+      // a link to a project that no longer exists opens the first one at its top
+      if (!(initial.project && ps.includes(initial.project))) setRoot('$project');
       setProject((cur) => (cur && ps.includes(cur) ? cur : ps[0]));
     }).catch((e) => setError(e.message));
     api.hiddenProjects().then(setHiddenProjects).catch(() => setHiddenProjects([]));
@@ -239,21 +241,25 @@ export function App() {
       setLayout(lo);
       setLayoutKey(key);
     };
+    // a layout still running for an earlier graph (e.g. the old diagram with the new view's
+    // filter state) must not replace this one when it finishes
+    const seq = ++layoutSeq.current;
     if (graph.view === 'sequence' && !graph.overview) {
       // sequence diagrams have their own (synchronous, fast) layout
       const lo = layoutSequence(graph, opts);
       show(lo);
       prevLayout.current = lo;
+      setBusy(false);
       return;
     }
     if (prefs.lock && prevLayout.current) {
       const r = reuseLayout(prevLayout.current, graph, opts);
       if (r) {
         show(r);
+        setBusy(false);
         return;
       }
     }
-    const seq = ++layoutSeq.current;
     setBusy(true);
     (graph.overview ? layoutOverview(graph, opts, elk()) : layoutGraph(graph, opts, elk()))
       .then((lo) => {
@@ -390,10 +396,18 @@ export function App() {
   };
 
   const [newOpen, setNewOpen] = useState(false);
+  /** Another project: its whole model (elements of the previous one do not exist there). */
+  const switchProject = (name: string | undefined) => {
+    if (name === project) return;
+    setProject(name);
+    setRoot('$project');
+    setSelected(null);
+    fallbackToGeneral.current = false;
+  };
   const createProject = async (name: string, link?: string, writable?: boolean) => {
     await api.createProject(name, link, writable); // errors are shown in the dialog
     setProjects((p) => [...(p ?? []), name].sort());
-    setProject(name);
+    switchProject(name);
     setNewOpen(false);
   };
   const setWritable = async (name: string, writable: boolean) => {
@@ -415,7 +429,7 @@ export function App() {
       const r = await api.removeProject(name);
       setProjects(r.projects);
       setHiddenProjects(r.hidden);
-      if (project === name) setProject(r.projects[0]);
+      if (project === name) switchProject(r.projects[0]);
     } catch (e) {
       setError((e as Error).message);
     }
@@ -456,7 +470,7 @@ export function App() {
       const r = await api.setHidden(name, true);
       setProjects(r.projects);
       setHiddenProjects(r.hidden);
-      if (project === name) setProject(r.projects[0]);
+      if (project === name) switchProject(r.projects[0]);
     } catch (e) {
       setError((e as Error).message);
     }
@@ -466,7 +480,7 @@ export function App() {
       const r = await api.setHidden(name, false);
       setProjects(r.projects);
       setHiddenProjects(r.hidden);
-      setProject(name);
+      switchProject(name);
     } catch (e) {
       setError((e as Error).message);
     }
@@ -525,7 +539,7 @@ export function App() {
     <div className={`app${prefs.showTree ? '' : ' no-tree'}`} style={{ ['--editor-h' as string]: `${prefs.editorHeight}px` }}>
       <header className="topbar">
         <span className="brand">SysML v2 Visualizer</span>
-        <select value={project ?? ''} onChange={(e) => setProject(e.target.value)} title="Project">
+        <select value={project ?? ''} onChange={(e) => switchProject(e.target.value)} title="Project">
           {projects?.length === 0 && <option value="">(no projects)</option>}
           {(projects ?? []).map((p) => (
             <option key={p}>{p}</option>
@@ -550,7 +564,7 @@ export function App() {
           <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
             <path d="M6 1.5v9M1.5 6h9" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
           </svg>
-          Project
+          <span className="btn-label">Project</span>
         </button>
         <div className="views">
           {VIEWS.map(([v, label]) => (
@@ -607,7 +621,6 @@ export function App() {
             {errors ? `${errors} error${errors > 1 ? 's' : ''}` : 'model ok'}
           </span>
         )}
-        {layout && <span className="stats">{layout.nodes.length + layout.ports.length} elements · {layout.edges.length} connections · layout {layout.ms} ms</span>}
         <div className="panel-toggles" role="group" aria-label="Panels">
           <button className={prefs.showTree ? 'active' : ''} aria-pressed={prefs.showTree} onClick={() => setPref('showTree', !prefs.showTree)} title="Show or hide the model tree">
             Tree
@@ -694,6 +707,7 @@ export function App() {
           )}
           </>)}
           {asTable && <span className="muted small">{reqRows.length} requirement{reqRows.length === 1 ? '' : 's'} · click a row to show it in the text, double-click to open it</span>}
+          {layout && !asTable && <span className="stats">{layout.nodes.length + layout.ports.length} elements · {layout.edges.length} connections · layout {layout.ms} ms</span>}
         </div>
         <div className="diagram-area">
           {asTable ? (
@@ -712,7 +726,7 @@ export function App() {
           />
           )}
           {error && (
-            <div className="error" onClick={() => setError(null)} title="Dismiss">
+            <div className="error-toast" onClick={() => setError(null)} title="Dismiss">
               {error}
             </div>
           )}
