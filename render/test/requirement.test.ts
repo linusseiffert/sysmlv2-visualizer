@@ -76,3 +76,22 @@ describe('state machine diagram', () => {
     expect(svg).toMatch(/kind-region[^>]*>\s*<rect[^>]*stroke-dasharray="5 4"/);
   });
 });
+
+describe('PDF export', () => {
+  it('writes a valid one-page PDF with the diagram text', async () => {
+    const { toPdf } = await import('../src/pdf.ts');
+    const g = filterDiagram(diagram, { ...ALL, compact: false });
+    const lo = await layoutGraph(g, { routing: 'orthogonal', bundle: false, labels: true }, elk);
+    const bytes = toPdf(renderSvg(lo, { theme: LIGHT, standalone: true, title: 'Reqs' }));
+    const s = new TextDecoder('latin1').decode(bytes);
+    expect(s.startsWith('%PDF-1.4')).toBe(true);
+    expect(s).toContain(`/MediaBox [0 0 ${Math.ceil(lo.width)} ${Math.ceil(lo.height)}]`);
+    expect(s).toContain('(\\253satisfy\\273) Tj'); // «satisfy» in WinAnsi
+    expect(s).toContain('/Title (Reqs)');
+    // xref offsets point at the objects
+    const xref = Number(/startxref\n(\d+)/.exec(s)![1]);
+    expect(s.slice(xref, xref + 4)).toBe('xref');
+    const first = Number(/\n0000000000 65535 f \n(\d{10})/.exec(s)![1]);
+    expect(s.slice(first, first + 7)).toBe('1 0 obj');
+  });
+});

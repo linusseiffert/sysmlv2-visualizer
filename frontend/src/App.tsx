@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  LIGHT, filterDiagram, layoutGraph, layoutOverview, layoutSequence, renderSvg, reuseLayout, toSvgString,
+  LIGHT, filterDiagram, layoutGraph, layoutOverview, layoutSequence, renderSvg, reuseLayout, toPdf, toSvgString,
   type Diagram, type LaidOut, type LayoutOptions, type ModelInfo, type Routing, type Source, type TreeNode,
 } from '@sysmlviz/render';
 import { api, type ProjectSettings } from './api.ts';
@@ -368,6 +368,11 @@ export function App() {
     const svg = toSvgString(renderSvg(layout, { theme: LIGHT, standalone: true, edgeColors: settings.edgeColors, title: diagram?.title }));
     download(new Blob([svg], { type: 'image/svg+xml' }), `${diagram?.title ?? 'diagram'}-${view}.svg`);
   };
+  const exportPdf = () => {
+    if (!layout) return;
+    const pdf = toPdf(renderSvg(layout, { theme: LIGHT, standalone: true, edgeColors: settings.edgeColors, title: diagram?.title }));
+    download(new Blob([pdf as BlobPart], { type: 'application/pdf' }), `${diagram?.title ?? 'diagram'}-${view}.pdf`);
+  };
   const exportPng = async () => {
     if (!layout) return;
     const svg = toSvgString(renderSvg(layout, { theme: LIGHT, standalone: true, edgeColors: settings.edgeColors }));
@@ -594,6 +599,7 @@ export function App() {
           <button onClick={exportCsv} disabled={!reqRows.length} title="Download the table as CSV">CSV</button>
         ) : (<>
           <button onClick={exportSvg} disabled={!layout} title="Download SVG">SVG</button>
+          <button onClick={exportPdf} disabled={!layout} title="Download PDF (vector, page size = diagram)">PDF</button>
           <button onClick={exportPng} disabled={!layout} title="Download PNG">PNG</button>
         </>)}
         <button onClick={() => setPref('theme', prefs.theme === 'dark' ? 'light' : 'dark')} title="Toggle theme">

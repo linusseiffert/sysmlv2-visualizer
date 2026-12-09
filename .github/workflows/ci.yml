@@ -95,6 +95,9 @@ jobs:
           for i in $(seq 1 90); do curl -sf localhost:8080/api/health && break; sleep 1; done
           curl -sf localhost:8080/api/projects/vehicle/model | grep -q '"files"'
           curl -sf 'localhost:8080/api/projects/vehicle/diagram?view=interconnection&element=VehicleModel::car' | grep -q '"edges"'
+          # server-side export runs Node inside the image
+          curl -sf 'localhost:8080/api/projects/vehicle/diagram?view=state&element=VehicleModel::EngineStates&format=pdf' | head -c 5 | grep -q '%PDF-'
+          curl -sf 'localhost:8080/api/projects/vehicle/diagram?view=general&element=%24project&format=svg' | grep -q '<svg'
       - name: Container log
         if: failure()
         run: docker logs app

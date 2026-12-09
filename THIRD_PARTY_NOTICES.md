@@ -17,6 +17,14 @@ Xtext and EMF (EPL-2.0 / EPL-1.0), Google Guice and Gson (Apache-2.0), and ANTLR
 pilot license is shipped in the image as `/app/vendor/PILOT-LICENSE`. The corresponding
 source code is available at the URL above (release tag `2026-09.1` by default).
 
+## Server-side export (Docker image: `/usr/local/bin/node`, `/app/render`)
+
+| Component | License | Source |
+|---|---|---|
+| Node.js (binary from the official `node` Docker image, with its bundled dependencies such as V8, libuv, OpenSSL, ICU) | MIT, with the licenses of the bundled dependencies listed in its `LICENSE` file | https://github.com/nodejs/node |
+| libatomic (GCC runtime library, from the same image) | GPL-3.0 with the GCC Runtime Library Exception | https://gcc.gnu.org |
+| elkjs (also used by the export script) | as below | https://github.com/kieler/elkjs |
+
 ## Frontend (bundled into `frontend/dist`)
 
 | Component | License | Source |

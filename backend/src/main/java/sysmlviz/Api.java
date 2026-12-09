@@ -34,6 +34,8 @@ public final class Api {
     this.linkLabel = linkLabel == null ? "" : linkLabel;
   }
 
+  private final Exporter exporter = Exporter.fromEnv();
+
   public void handle(HttpExchange ex) {
     long t0 = System.nanoTime();
     String path = ex.getRequestURI().getRawPath();
@@ -145,7 +147,8 @@ public final class Api {
       Map<String, String> q = query(ex);
       String view = q.getOrDefault("view", "general");
       String element = q.getOrDefault("element", GeneralView.PROJECT_ROOT);
-      json(ex, 200, model.withProject(project, s -> diagram(s, view, element)));
+      Dto.Diagram d = model.withProject(project, s -> diagram(s, view, element));
+      respond(ex, d, q);
       return;
     }
     if (rest.equals("/settings")) {
@@ -167,7 +170,20 @@ public final class Api {
     String text = body(ex);
     String view = q.getOrDefault("view", "general");
     String element = q.getOrDefault("element", GeneralView.PROJECT_ROOT);
-    json(ex, 200, model.withText(text, s -> diagram(s, view, element)));
+    respond(ex, model.withText(text, s -> diagram(s, view, element)), q);
+  }
+
+  /** Diagram as JSON (default) or, with ?format=svg|pdf, as a finished file rendered like the UI. */
+  private void respond(HttpExchange ex, Dto.Diagram d, Map<String, String> q) throws Exception {
+    String format = q.getOrDefault("format", "json");
+    if (format.equals("json")) { json(ex, 200, d); return; }
+    if (!format.equals("svg") && !format.equals("pdf")) throw new HttpError(400, "format: json, svg or pdf");
+    byte[] file = exporter.export(d, Exporter.options(q), format);
+    String name = ((d.title == null ? "diagram" : d.title) + "-" + d.view).replaceAll("[^\\w.-]+", "_") + "." + format;
+    ex.getResponseHeaders().set("Content-Type", format.equals("pdf") ? "application/pdf" : "image/svg+xml; charset=utf-8");
+    ex.getResponseHeaders().set("Content-Disposition", "inline; filename=\"" + name + "\"");
+    ex.getResponseHeaders().set("Cache-Control", "no-store");
+    send(ex, 200, file, format.equals("svg"));
   }
 
   // ------------------------------------------------------------------ model → DTO

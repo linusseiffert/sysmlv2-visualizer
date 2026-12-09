@@ -51,7 +51,7 @@ and generates diagrams in a notation close to the SysML v2 standard. Nothing has
   made outside the app are picked up for every project.
 - **Projects:** create empty or linked projects in the UI; hide or delete projects you don't need
   (such as the vehicle example) from the "…" menu.
-- **Export:** SVG and PNG from the browser. PDF and server-side export are planned.
+- **Export:** SVG, PDF (vector, page size = diagram, ready for LaTeX `\includegraphics`) and PNG from the browser, or as a file from the REST API (`format=svg|pdf`, e.g. to regenerate figures by script). Exports are always in the light theme, without the collapse toggles.
 - Light and dark themes, a model tree with search, and hover tooltips plus a details panel showing documentation.
 
 ## Installation with Docker (recommended)
@@ -229,9 +229,22 @@ Main REST endpoints:
 | `GET /api/projects/{p}/version` | Model version; re-reads the files if they changed on disk (used for auto-refresh) |
 | `GET /api/hidden-projects`, `PUT /api/projects/{p}/hidden` `{"hidden": true}` | List hidden projects; hide or show a project (files are kept) |
 | `GET /api/projects/{p}/model` | Model tree, files and diagnostics |
-| `GET /api/projects/{p}/diagram?view=general\|interconnection\|action\|sequence\|state\|case\|requirement&element=<qualified name>` | Diagram graph as JSON |
+| `GET /api/projects/{p}/diagram?view=general\|interconnection\|action\|sequence\|state\|case\|requirement&element=<qualified name>` | Diagram graph as JSON; with `format=svg\|pdf` the finished file (see below) |
 | `GET/PUT/DELETE /api/projects/{p}/files/{path}` | Read or write model files (a write re-parses the model; header `X-Base-Hash` refuses the write with 409 if the file changed meanwhile) |
-| `POST /api/render?view=&element=` | Stateless: SysML text in, diagram JSON out |
+| `POST /api/render?view=&element=` | Stateless: SysML text in, diagram JSON (or with `format=svg\|pdf` a file) out |
+
+**File export parameters** (all optional, for `format=svg|pdf`): `depth` (levels shown, default all),
+`hide` (comma-separated connection types, e.g. `verify,derive`), `hideKinds` (element kinds),
+`routing` (`orthogonal`, `splines`, `polyline`), `direction` (`down`, `right`; requirements default
+to `right`), `compact`, `labels`, `bundle`, `lanes` (`true`/`false`). Element ids are qualified
+names; `$project` is the whole model. Example:
+
+```sh
+curl -OJ 'http://localhost:8080/api/projects/vehicle/diagram?view=state&element=VehicleModel::EngineStates&format=pdf'
+```
+
+The rendering runs with Node.js inside the image (`RENDER_CLI`, `NODE_BIN`); without it these
+requests answer 501.
 
 ## License
 
