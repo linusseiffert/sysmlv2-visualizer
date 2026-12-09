@@ -17,7 +17,7 @@ COPY frontend frontend
 RUN npm run build
 
 # --- backend (plain javac against the OMG pilot implementation jar) -----------------
-FROM --platform=${BUILDPLATFORM:-linux/amd64} eclipse-temurin:21-jdk AS backend
+FROM --platform=${BUILDPLATFORM:-linux/amd64} eclipse-temurin:24-jdk AS backend
 RUN apt-get update && apt-get install -y --no-install-recommends unzip curl && rm -rf /var/lib/apt/lists/*
 WORKDIR /src/backend
 ARG PILOT_RELEASE=2026-09.1
@@ -32,7 +32,7 @@ RUN ./build.sh
 FROM node:26-slim AS node
 
 # --- runtime ---------------------------------------------------------------------------
-FROM eclipse-temurin:21-jre
+FROM eclipse-temurin:24-jre
 LABEL org.opencontainers.image.title="sysmlv2-visualizer" \
       org.opencontainers.image.description="Automatic diagrams for textual SysML v2 models" \
       org.opencontainers.image.source="https://github.com/linusseiffert/sysmlv2-visualizer" \
