@@ -19,3 +19,8 @@ updates:
     schedule: { interval: weekly }
     groups:
       images: { patterns: ["*"] }
+    ignore:
+      # Java stays on its LTS line (21); a new major version is a deliberate switch, by hand.
+      # The 21-jdk/21-jre tags already bring the newest 21.x patch release with every build.
+      - dependency-name: eclipse-temurin
+        update-types: ["version-update:semver-major"]
