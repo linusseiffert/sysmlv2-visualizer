@@ -31,6 +31,8 @@ interface Prefs {
   theme: 'light' | 'dark';
   routing: Routing;
   direction: 'down' | 'right';
+  /** Direction of the requirements view (its own setting: requirement trees are wide). */
+  reqDirection: 'down' | 'right';
   bundle: boolean;
   labels: boolean;
   compact: boolean;
@@ -47,6 +49,7 @@ const DEFAULT_PREFS: Prefs = {
   theme: window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light',
   routing: 'orthogonal',
   direction: 'down',
+  reqDirection: 'right',
   bundle: false,
   labels: true,
   compact: true,
@@ -227,7 +230,8 @@ export function App() {
   // layout (in the ELK worker); "lock" reuses the previous geometry when only hiding things
   useEffect(() => {
     if (!graph) return;
-    const opts: LayoutOptions = { routing: prefs.routing, bundle: prefs.bundle, labels: prefs.labels, direction: prefs.direction, lanes: prefs.lanes };
+    const direction = graph.view === 'requirement' ? prefs.reqDirection : prefs.direction;
+    const opts: LayoutOptions = { routing: prefs.routing, bundle: prefs.bundle, labels: prefs.labels, direction, lanes: prefs.lanes };
     // the old layout stays visible until the new one is ready, so the fit waits for this key
     const key = `${project}|${diagram?.view}|${diagram?.rootId}`;
     const show = (lo: LaidOut) => {
@@ -258,7 +262,7 @@ export function App() {
       })
       .catch((e) => setError(`Layout failed: ${e.message ?? e}`))
       .finally(() => seq === layoutSeq.current && setBusy(false));
-  }, [graph, prefs.routing, prefs.bundle, prefs.labels, prefs.direction, prefs.lock, prefs.lanes]);
+  }, [graph, prefs.routing, prefs.bundle, prefs.labels, prefs.direction, prefs.reqDirection, prefs.lock, prefs.lanes]);
 
   // ------------------------------------------------------------------ interactions
 
@@ -627,7 +631,11 @@ export function App() {
           </label>
           <label>
             Direction
-            <select value={prefs.direction} onChange={(e) => setPref('direction', e.target.value as 'down' | 'right')}>
+            <select
+              value={view === 'requirement' ? prefs.reqDirection : prefs.direction}
+              onChange={(e) => setPref(view === 'requirement' ? 'reqDirection' : 'direction', e.target.value as 'down' | 'right')}
+              title={view === 'requirement' ? 'The requirements view keeps its own direction' : undefined}
+            >
               <option value="down">Top → bottom</option>
               <option value="right">Left → right</option>
             </select>
