@@ -251,3 +251,9 @@ select { background: var(--panel); border: 1px solid var(--line); border-radius:
 .req-table td.text { min-width: 240px; max-width: 520px; }
 .req-table .def { margin-left: 6px; font-size: 10.5px; font-weight: 400; color: var(--ink-2); border: 1px solid var(--line); border-radius: 3px; padding: 0 3px; }
 .toolbar .seg button { flex: none; padding: 2px 10px; }
+
+/* read-only standard library tabs (opened by go to definition) */
+.tab.lib { display: inline-flex; align-items: center; gap: 0; padding: 0; font-style: italic; border: 1px solid var(--line); border-bottom: none; background: var(--panel); }
+.tab.lib button { border: none; background: none; padding: 3px 4px 3px 9px; font: inherit; color: inherit; }
+.tab.lib .close { padding: 3px 8px 3px 2px; color: var(--ink-2); font-style: normal; }
+.tab.lib .close:hover { color: var(--ink); }

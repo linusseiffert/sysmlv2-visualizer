@@ -56,14 +56,67 @@ export function registerSysml(): void {
     },
   } as monaco.languages.IMonarchLanguage);
   monaco.languages.registerCompletionItemProvider('sysml', {
+    triggerCharacters: [':'],
     provideCompletionItems(model, position) {
       const word = model.getWordUntilPosition(position);
       const range = new monaco.Range(position.lineNumber, word.startColumn, position.lineNumber, word.endColumn);
+      const before = model.getLineContent(position.lineNumber).slice(0, word.startColumn - 1);
+      // after "A::B::" only members of A::B
+      const q = /((?:(?:[A-Za-z_]\w*|'[^']*')::)+)$/.exec(before);
+      const all = [...names.project, ...names.library];
+      if (q) {
+        const qual = q[1].slice(0, -2).replace(/'/g, '');
+        const members = all.filter((n) => n.parent && (n.parent === qual || n.parent.endsWith('::' + qual)));
+        return { suggestions: dedupe(members).map((n) => item(n, range)) };
+      }
+      if (before.endsWith(':') && !before.endsWith('::')) return { suggestions: [] };
       return {
-        suggestions: KEYWORDS.map((k) => ({ label: k, kind: monaco.languages.CompletionItemKind.Keyword, insertText: k, range })),
+        suggestions: [
+          ...KEYWORDS.map((k) => ({ label: k, kind: monaco.languages.CompletionItemKind.Keyword, insertText: k, range, sortText: '2' + k })),
+          ...dedupe(names.project).map((n) => item(n, range, '0')),
+          ...dedupe(names.library).map((n) => item(n, range, '1')),
+        ],
       };
     },
   });
+}
+
+// ------------------------------------------------------------------ names for autocomplete
+
+export interface CompletionName {
+  name: string;
+  parent?: string;
+  keyword: string;
+  kind: string;
+}
+
+const names: { project: CompletionName[]; library: CompletionName[] } = { project: [], library: [] };
+
+/** Names offered by autocomplete: the project's (refreshed after each parse) and the library's (once). */
+export function setCompletionNames(project: CompletionName[] | null, library: CompletionName[] | null): void {
+  if (project) names.project = project;
+  if (library) names.library = library;
+}
+
+const dedupe = (list: CompletionName[]) => {
+  const seen = new Set<string>();
+  return list.filter((n) => {
+    const k = `${n.name}|${n.parent ?? ''}`;
+    return !seen.has(k) && !!seen.add(k);
+  });
+};
+
+function item(n: CompletionName, range: monaco.IRange, sort = '0'): monaco.languages.CompletionItem {
+  const K = monaco.languages.CompletionItemKind;
+  const kind = n.keyword.endsWith(' def') || n.keyword === 'data type' ? K.Class
+    : n.kind === 'package' ? K.Module
+    : n.kind === 'port' ? K.Interface
+    : n.kind === 'action' || n.kind === 'state' ? K.Function
+    : n.kind === 'attribute' ? K.Field
+    : K.Variable;
+  // names that are not plain identifiers must be quoted
+  const insertText = /^[A-Za-z_]\w*$/.test(n.name) ? n.name : `'${n.name}'`;
+  return { label: { label: n.name, description: n.parent ? `${n.keyword} · ${n.parent}` : n.keyword }, kind, insertText, range, sortText: sort + n.name };
 }
 
 export { monaco };

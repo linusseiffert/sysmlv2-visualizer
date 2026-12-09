@@ -79,6 +79,10 @@ public final class Api {
     }
     if (path.equals("/api/hidden-projects") && method.equals("GET")) { json(ex, 200, store.hidden()); return; }
     if (path.equals("/api/render") && method.equals("POST")) { render(ex); return; }
+    if (path.equals("/api/library/file") && method.equals("GET")) {
+      text(ex, 200, EditorSupport.libraryFile(model.libraryDir(), query(ex).getOrDefault("path", "")));
+      return;
+    }
 
     Matcher m = PROJECT.matcher(path);
     if (!m.matches()) throw new HttpError(404, "not found");
@@ -149,6 +153,24 @@ public final class Api {
       String element = q.getOrDefault("element", GeneralView.PROJECT_ROOT);
       Dto.Diagram d = model.withProject(project, s -> diagram(s, view, element));
       respond(ex, d, q);
+      return;
+    }
+    if (rest.equals("/names") && method.equals("GET")) {
+      // autocomplete: project names, plus the (unchanging) library names on request
+      boolean lib = "1".equals(query(ex).get("library"));
+      json(ex, 200, model.withProject(project, s -> Map.of(
+          "project", EditorSupport.projectNames(s),
+          "library", lib ? EditorSupport.libraryNames(s) : List.of())));
+      return;
+    }
+    if (rest.equals("/definition") && method.equals("GET")) {
+      Map<String, String> q = query(ex);
+      int offset;
+      try { offset = Integer.parseInt(q.getOrDefault("offset", "")); }
+      catch (NumberFormatException e) { throw new HttpError(400, "offset must be a number"); }
+      String file = q.getOrDefault("file", "");
+      EditorSupport.Target t = model.withProject(project, s -> EditorSupport.at(s, model.libraryDir(), file, offset));
+      json(ex, 200, t == null ? Map.of() : t);
       return;
     }
     if (rest.equals("/settings")) {

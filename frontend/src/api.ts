@@ -34,6 +34,28 @@ export function textHash(text: string): string {
 const p = (project: string) => `/api/projects/${encodeURIComponent(project)}`;
 const f = (file: string) => file.split('/').map(encodeURIComponent).join('/');
 
+/** A name offered by autocomplete. */
+export interface NameEntry {
+  name: string;
+  /** Qualified name of the namespace it is a member of. */
+  parent?: string;
+  keyword: string;
+  kind: string;
+}
+
+/** What a position in a file refers to (go to definition, hover). */
+export interface DefinitionTarget {
+  keyword?: string;
+  qualifiedName?: string;
+  type?: string;
+  doc?: string;
+  where?: 'project' | 'library';
+  file?: string;
+  offset?: number;
+  length?: number;
+  reference?: boolean;
+}
+
 export interface ProjectSettings {
   edgeColors?: Record<string, string>;
 }
@@ -59,5 +81,10 @@ export const api = {
     req<ModelInfo>('PUT', `${p(project)}/files/${f(file)}`, content, 'text/plain; charset=utf-8', base ? { 'X-Base-Hash': base } : {}),
   deleteFile: (project: string, file: string) => req<ModelInfo>('DELETE', `${p(project)}/files/${f(file)}`),
   settings: (project: string) => req<ProjectSettings>('GET', `${p(project)}/settings`),
+  names: (project: string, library: boolean) =>
+    req<{ project: NameEntry[]; library: NameEntry[] }>('GET', `${p(project)}/names${library ? '?library=1' : ''}`),
+  definition: (project: string, file: string, offset: number) =>
+    req<DefinitionTarget>('GET', `${p(project)}/definition?file=${encodeURIComponent(file)}&offset=${offset}`),
+  libraryFile: (path: string) => req<string>('GET', `/api/library/file?path=${encodeURIComponent(path)}`),
   saveSettings: (project: string, s: ProjectSettings) => req<unknown>('PUT', `${p(project)}/settings`, JSON.stringify(s, null, 2)),
 };

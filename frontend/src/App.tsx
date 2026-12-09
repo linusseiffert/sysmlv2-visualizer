@@ -707,6 +707,7 @@ export function App() {
             linkedTo={model.linkedTo}
             externalSeq={externalSeq}
             diagnostics={model.diagnostics}
+            modelVersion={model.version}
             theme={prefs.theme}
             reveal={reveal}
             onSaved={setModel}

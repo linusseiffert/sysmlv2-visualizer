@@ -28,6 +28,10 @@ public final class ModelService extends org.omg.sysml.io.SysMLUtil {
     return t;
   });
   private final ProjectStore store;
+  private Path libraryDir;
+
+  /** Folder of the standard library (absolute, normalized). */
+  public Path libraryDir() { return libraryDir; }
   private IResourceValidator validator;
 
   /** The loaded project. Only touched on the model thread. */
@@ -39,6 +43,15 @@ public final class ModelService extends org.omg.sysml.io.SysMLUtil {
     public final Set<Resource> resourceSet = new HashSet<>();
     public List<Dto.Diagnostic> diagnostics = List.of();
     public long parseMs, validateMs;
+    /** The shared resource set (standard library + this project). */
+    org.eclipse.emf.ecore.resource.ResourceSet all;
+
+    /** Resources of the standard library (everything loaded that is not this project). */
+    public List<Resource> libraryResources() {
+      List<Resource> out = new ArrayList<>();
+      if (all != null) for (Resource r : all.getResources()) if (!resourceSet.contains(r) && Sysml.isLibrary(r.getContents().isEmpty() ? null : r.getContents().get(0))) out.add(r);
+      return out;
+    }
 
     public List<Namespace> roots() {
       List<Namespace> out = new ArrayList<>();
@@ -73,6 +86,7 @@ public final class ModelService extends org.omg.sysml.io.SysMLUtil {
       validator = injector.getInstance(IResourceValidator.class);
       setVerbose(false);
       String lib = libraryDir.toAbsolutePath().normalize().toString();
+      this.libraryDir = libraryDir.toAbsolutePath().normalize();
       org.omg.sysml.util.SysMLLibraryUtil.setModelLibraryDirectory(lib);
       readAll(lib + "/Kernel Libraries", false, ".kerml");
       readAll(lib + "/Systems Library", false, ".sysml");
@@ -117,6 +131,7 @@ public final class ModelService extends org.omg.sysml.io.SysMLUtil {
     s.project = project;
     s.fingerprint = fp;
     s.dir = store.modelDir(project);
+    s.all = getResourceSet();
     s.version = ++versionCounter;
     long t0 = System.currentTimeMillis();
     for (String rel : store.files(project)) {
