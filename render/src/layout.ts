@@ -1,6 +1,7 @@
 // Layout with ELK (layered). Produces absolute geometry for nodes, ports, edges, labels.
 
 import type { VisibleEdge, VisibleGraph, VisibleNode } from './filter.ts';
+import { straightenDetours } from './detour.ts';
 import { edgeStyle } from './styles.ts';
 import { textWidth, wrapText } from './text.ts';
 import { isPort } from './model.ts';
@@ -462,6 +463,7 @@ export async function layoutGraph(g: VisibleGraph, opt: LayoutOptions, elk: ElkL
   };
   walkEdges(res);
 
+  if (laneInfo && opt.routing === 'orthogonal') straightenDetours(edgesOut, nodesOut, portsOut, down);
   const lanes = laneInfo ? laneBands(laneInfo, nodesOut, down) : undefined;
   const t1 = typeof performance !== 'undefined' ? performance.now() : Date.now();
   return { width: res.width ?? 0, height: res.height ?? 0, nodes: nodesOut, ports: portsOut, edges: edgesOut, lanes, options: opt, ms: Math.round(t1 - t0) };
