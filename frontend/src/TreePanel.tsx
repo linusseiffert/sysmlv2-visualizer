@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { TreeNode } from '@sysmlviz/render';
 
 interface Props {
@@ -9,15 +9,47 @@ interface Props {
   onReveal: (n: TreeNode) => void;
 }
 
-const VIEW_SHORT: Record<string, string> = { general: 'G', interconnection: 'I', action: 'A', sequence: 'S', case: 'C' };
+const VIEW_SHORT: Record<string, string> = {
+  general: 'G', interconnection: 'I', action: 'A', state: 'SM', sequence: 'S', case: 'C', requirement: 'R',
+};
 const VIEW_TITLE: Record<string, string> = {
-  general: 'General view', interconnection: 'Interconnection view', action: 'Action flow view', sequence: 'Sequence view', case: 'Case view',
+  general: 'General view', interconnection: 'Interconnection view', action: 'Action flow view', state: 'State machine view',
+  sequence: 'Sequence view', case: 'Case view', requirement: 'Requirements view',
 };
 
 export function TreePanel({ tree, selectedRoot, onOpen, onReveal }: Props) {
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState<Set<string>>(() => new Set(tree.map((t) => t.id)));
   const q = query.trim().toLowerCase();
+  const body = useRef<HTMLDivElement>(null);
+  const scrollPending = useRef(false);
+
+  // the diagram root (also when opened by double-click deep inside a diagram): unfold its
+  // ancestors and scroll it into view
+  useEffect(() => {
+    if (selectedRoot === '$project') return;
+    const path: string[] = [];
+    const find = (nodes: TreeNode[]): boolean => {
+      for (const n of nodes) {
+        if (n.id === selectedRoot) return true;
+        path.push(n.id);
+        if (find(n.children)) return true;
+        path.pop();
+      }
+      return false;
+    };
+    if (!find(tree)) return;
+    setOpen((s) => (path.every((id) => s.has(id)) ? s : new Set([...s, ...path])));
+    scrollPending.current = true;
+  }, [selectedRoot, tree]);
+  // after the unfolded rows are rendered
+  useEffect(() => {
+    if (!scrollPending.current) return;
+    const row = body.current?.querySelector('.tree-row.selected');
+    if (!row) return;
+    scrollPending.current = false;
+    row.scrollIntoView({ block: 'nearest' });
+  });
 
   const matches = useMemo(() => {
     if (!q) return null;
@@ -85,7 +117,7 @@ export function TreePanel({ tree, selectedRoot, onOpen, onReveal }: Props) {
   return (
     <div className="tree">
       <input className="search" placeholder="Filter elements…" value={query} onChange={(e) => setQuery(e.target.value)} />
-      <div className="tree-body">
+      <div className="tree-body" ref={body}>
         <div
           className={`tree-row${selectedRoot === '$project' ? ' selected' : ''}`}
           style={{ paddingLeft: 6 }}

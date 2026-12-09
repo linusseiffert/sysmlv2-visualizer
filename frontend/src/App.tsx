@@ -168,9 +168,34 @@ export function App() {
     api.settings(project).then(setSettings).catch(() => setSettings({}));
   }, [project]);
 
+  // URL ↔ state: every navigation (element, view, project) is a history entry, so the browser's
+  // back/forward buttons and edited URLs work; automatic corrections replace the entry instead
+  const replaceNav = useRef(true);
   useEffect(() => {
-    if (project) history.replaceState(null, '', `#/${encodeURIComponent(project)}/${view}/${encodeURIComponent(root)}`);
+    if (!project) return;
+    const h = `#/${encodeURIComponent(project)}/${view}/${encodeURIComponent(root)}`;
+    const replace = replaceNav.current;
+    replaceNav.current = false;
+    if (location.hash === h) return;
+    if (replace) history.replaceState(null, '', h);
+    else history.pushState(null, '', h);
   }, [project, view, root]);
+  const projectsRef = useRef<string[] | null>(null);
+  projectsRef.current = projects;
+  useEffect(() => {
+    const onPop = () => {
+      const h = parseHash();
+      if (!h.project || (projectsRef.current && !projectsRef.current.includes(h.project))) return;
+      fallbackToGeneral.current = false;
+      prevLayout.current = null;
+      setSelected(null);
+      setProject(h.project);
+      setView(h.view ?? 'general');
+      setRoot(h.root ?? '$project');
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
 
   // diagram data (refetched when the model changes)
   const dkey = project ? stateKey(project, view, root) : '';
@@ -195,6 +220,7 @@ export function App() {
         const fallback = fallbackToGeneral.current && view !== 'general';
         fallbackToGeneral.current = false;
         if (fallback && d.nodes.length === 0) {
+          replaceNav.current = true; // the fallback replaces the entry of the empty view
           setView('general');
           return;
         }
@@ -205,6 +231,7 @@ export function App() {
         if (cancelled) return;
         if (fallbackToGeneral.current && view !== 'general') {
           fallbackToGeneral.current = false;
+          replaceNav.current = true; // the fallback replaces the entry of the empty view
           setView('general');
           return;
         }
