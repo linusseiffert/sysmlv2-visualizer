@@ -75,6 +75,8 @@ public final class Dto {
 
   public static final class Compartment {
     public String title;
+    /** Lines are long text (e.g. requirement text): wrapped to the box width, a few lines at most. */
+    public boolean wrap;
     public List<Line> lines = new ArrayList<>();
   }
 

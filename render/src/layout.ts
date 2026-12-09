@@ -2,7 +2,7 @@
 
 import type { VisibleEdge, VisibleGraph, VisibleNode } from './filter.ts';
 import { edgeStyle } from './styles.ts';
-import { textWidth } from './text.ts';
+import { textWidth, wrapText } from './text.ts';
 import { isPort } from './model.ts';
 
 export type Routing = 'orthogonal' | 'splines' | 'polyline';
@@ -101,6 +101,10 @@ export const G = {
   edgeLabelSize: 10,
   minWidth: 90,
   maxWidth: 420,
+  /** Wrapped text (requirement text): line width range and line limit. */
+  wrapMin: 200,
+  wrapMax: 280,
+  wrapLines: 4,
   tabHeight: 18,
 } as const;
 
@@ -175,15 +179,24 @@ export function measure(n: VisibleNode): Content {
   const header: TextRow[] = [];
   if (n.kind !== 'package') header.push({ text: keywordText(n), size: G.keywordSize, muted: true });
   header.push({ text: nameText(n), size: G.nameSize, bold: true, italic: n.isAbstract });
-  const compartments = (n.compartments ?? [])
-    .filter((c) => c.lines.length > 0)
-    .map((c) => ({ title: c.title, rows: c.lines.map((l) => ({ text: l.text, elementId: l.elementId, inherited: l.inherited })) }));
+  const plain = (n.compartments ?? []).filter((c) => c.lines.length > 0);
   let width = 0;
   for (const r of header) width = Math.max(width, textWidth(r.text, r.size, r.bold));
-  for (const c of compartments) {
+  for (const c of plain) {
     width = Math.max(width, textWidth(c.title, G.titleSize));
-    for (const r of c.rows) width = Math.max(width, textWidth(r.text, G.rowSize));
+    if (!c.wrap) for (const l of c.lines) width = Math.max(width, textWidth(l.text, G.rowSize));
   }
+  // long text wraps to the width of the rest of the box (within wrapMin..wrapMax)
+  const wrapW = Math.min(G.wrapMax, Math.max(G.wrapMin, width));
+  const compartments = plain.map((c) => ({
+    title: c.title,
+    rows: c.lines.flatMap((l) =>
+      c.wrap
+        ? wrapText(l.text, G.rowSize, wrapW, G.wrapLines).map((text) => ({ text, elementId: l.elementId, inherited: l.inherited }))
+        : [{ text: l.text, elementId: l.elementId, inherited: l.inherited }],
+    ),
+  }));
+  for (const c of plain) if (c.wrap) for (const r of compartments.find((x) => x.title === c.title)!.rows) width = Math.max(width, textWidth(r.text, G.rowSize));
   width = Math.min(G.maxWidth, Math.max(G.minWidth, Math.ceil(width + 2 * G.pad)));
   const headerHeight = (n.kind === 'package' ? G.tabHeight : 0) + G.pad + header.reduce((s, r) => s + lh(r.size), 0) + 2;
   let height = headerHeight;

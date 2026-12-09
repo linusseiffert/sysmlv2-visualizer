@@ -148,9 +148,11 @@ public final class Sysml {
     if (e instanceof org.omg.sysml.lang.sysml.Package p) {
       v.add("general");
       if (containsCases(p)) v.add("case");
+      if (RequirementView.containsRequirements(p)) v.add("requirement");
     } else if (e instanceof Definition || e instanceof Usage) {
       v.add("general");
       if (e instanceof ConnectorAsUsage || e instanceof ControlNode || e instanceof TransitionUsage) return v;
+      if (RequirementView.isRequirement(e)) v.add("requirement");
       if (e instanceof PartDefinition || e instanceof PartUsage || e instanceof ItemDefinition
           || e instanceof ItemUsage || e instanceof InterfaceDefinition) v.add("interconnection");
       if (e instanceof IncludeUseCaseUsage) {

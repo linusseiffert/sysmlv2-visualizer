@@ -13,6 +13,45 @@ const W = [
 
 export const FONT_FAMILY = "Helvetica, Arial, 'Liberation Sans', sans-serif";
 
+/**
+ * Greedy word wrap to maxWidth; at most maxLines lines, the last one ending in "…" when text
+ * was cut. Words longer than a line are broken.
+ */
+export function wrapText(text: string, size: number, maxWidth: number, maxLines: number): string[] {
+  const words = text.replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
+  const lines: string[] = [];
+  let cur = '';
+  let i = 0;
+  for (; i < words.length; i++) {
+    let w = words[i];
+    while (textWidth(w, size) > maxWidth && w.length > 1) {
+      // break an over-long word
+      let k = w.length - 1;
+      while (k > 1 && textWidth(w.slice(0, k), size) > maxWidth) k--;
+      if (cur) { lines.push(cur); cur = ''; }
+      if (lines.length >= maxLines) break;
+      lines.push(w.slice(0, k));
+      w = w.slice(k);
+    }
+    if (lines.length >= maxLines) break;
+    const next = cur ? `${cur} ${w}` : w;
+    if (textWidth(next, size) <= maxWidth) cur = next;
+    else {
+      lines.push(cur);
+      cur = w;
+      if (lines.length >= maxLines) break;
+    }
+  }
+  if (cur && lines.length < maxLines) { lines.push(cur); cur = ''; i = words.length; }
+  const cut = i < words.length || cur !== '';
+  if (cut && lines.length) {
+    let last = lines[lines.length - 1];
+    while (last.length > 1 && textWidth(last + ' …', size) > maxWidth) last = last.slice(0, -1);
+    lines[lines.length - 1] = last.replace(/\s+$/, '') + ' …';
+  }
+  return lines;
+}
+
 export function textWidth(text: string, size: number, bold = false): number {
   let units = 0;
   for (let i = 0; i < text.length; i++) {

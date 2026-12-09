@@ -10,8 +10,14 @@ final class Views {
   static Dto.Diagram build(ModelService.Snapshot s, String view, String elementId, Element root) {
     boolean own = root == null ? view.equals("general") : Sysml.views(root).contains(view);
     if (root == null && view.equals("case") && containsCases(s)) own = true;
+    if (root == null && view.equals("requirement") && containsRequirements(s)) own = true;
     if (own) return single(s, view, elementId, root);
     return new OverviewView(s, view).build(elementId, root);
+  }
+
+  private static boolean containsRequirements(ModelService.Snapshot s) {
+    for (Namespace ns : s.roots()) if (RequirementView.containsRequirements(ns)) return true;
+    return false;
   }
 
   private static boolean containsCases(ModelService.Snapshot s) {
@@ -37,6 +43,7 @@ final class Views {
         yield new SequenceView(s).build(elementId, t);
       }
       case "case" -> new CaseView(s).build(elementId, root);
+      case "requirement" -> new RequirementView(s).build(elementId, root);
       default -> throw new HttpError(400, "unknown view: " + view);
     };
   }

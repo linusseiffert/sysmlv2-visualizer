@@ -11,6 +11,7 @@ import { NewProjectDialog } from './NewProjectDialog';
 import { ProjectMenu } from './ProjectMenu';
 import { TreePanel } from './TreePanel.tsx';
 import { EditorPanel, type RevealRequest } from './EditorPanel.tsx';
+import { RequirementTable, requirementRows, toCsv } from './RequirementTable.tsx';
 
 /** How often the open project is checked for files changed outside the app. */
 const POLL_MS = 1000;
@@ -21,6 +22,7 @@ const VIEWS: [string, string][] = [
   ['action', 'Action flow'],
   ['sequence', 'Sequence'],
   ['case', 'Cases'],
+  ['requirement', 'Requirements'],
 ];
 
 // ------------------------------------------------------------------ persisted preferences
@@ -37,6 +39,8 @@ interface Prefs {
   editorHeight: number;
   showEditor: boolean;
   showTree: boolean;
+  /** Requirements view: graph or table. */
+  reqTable: boolean;
 }
 
 const DEFAULT_PREFS: Prefs = {
@@ -51,6 +55,7 @@ const DEFAULT_PREFS: Prefs = {
   editorHeight: 300,
   showEditor: true,
   showTree: true,
+  reqTable: false,
 };
 
 function loadPrefs(): Prefs {
@@ -348,6 +353,11 @@ export function App() {
     api.saveSettings(project, next).catch((e) => setError(e.message));
   };
 
+  const asTable = view === 'requirement' && prefs.reqTable;
+  const reqRows = useMemo(() => (asTable && diagram ? requirementRows(diagram) : []), [asTable, diagram]);
+  const exportCsv = () =>
+    download(new Blob([toCsv(reqRows)], { type: 'text/csv' }), `${diagram?.title ?? 'requirements'}-requirements.csv`);
+
   const exportSvg = () => {
     if (!layout) return;
     const svg = toSvgString(renderSvg(layout, { theme: LIGHT, standalone: true, edgeColors: settings.edgeColors, title: diagram?.title }));
@@ -575,8 +585,12 @@ export function App() {
             Code
           </button>
         </div>
-        <button onClick={exportSvg} disabled={!layout} title="Download SVG">SVG</button>
-        <button onClick={exportPng} disabled={!layout} title="Download PNG">PNG</button>
+        {asTable ? (
+          <button onClick={exportCsv} disabled={!reqRows.length} title="Download the table as CSV">CSV</button>
+        ) : (<>
+          <button onClick={exportSvg} disabled={!layout} title="Download SVG">SVG</button>
+          <button onClick={exportPng} disabled={!layout} title="Download PNG">PNG</button>
+        </>)}
         <button onClick={() => setPref('theme', prefs.theme === 'dark' ? 'light' : 'dark')} title="Toggle theme">
           {prefs.theme === 'dark' ? '☀' : '☾'}
         </button>
@@ -586,6 +600,14 @@ export function App() {
 
       <main className="center">
         <div className="toolbar">
+          {view === 'requirement' && (<>
+            <div className="seg" role="group" aria-label="Requirements as graph or table">
+              <button className={!prefs.reqTable ? 'active' : ''} aria-pressed={!prefs.reqTable} onClick={() => setPref('reqTable', false)}>Graph</button>
+              <button className={prefs.reqTable ? 'active' : ''} aria-pressed={prefs.reqTable} onClick={() => setPref('reqTable', true)}>Table</button>
+            </div>
+            {!asTable && <span className="sep" />}
+          </>)}
+          {!asTable && (<>
           <label title="Depth: how many nesting levels are shown">
             Depth
             <input type="range" min={0} max={Math.max(1, maxAvail)} value={Math.min(depth, maxAvail)} onChange={(e) => setDstate((s) => ({ ...s, depth: Number(e.target.value) }))} />
@@ -634,8 +656,13 @@ export function App() {
               <input type="checkbox" checked={prefs.lock} onChange={(e) => setPref('lock', e.target.checked)} />Lock layout
             </label>
           )}
+          </>)}
+          {asTable && <span className="muted small">{reqRows.length} requirement{reqRows.length === 1 ? '' : 's'} · click a row to show it in the text, double-click to open it</span>}
         </div>
         <div className="diagram-area">
+          {asTable ? (
+            <RequirementTable rows={reqRows} selected={selected} onSelect={(id) => onSelect({ elementId: id })} onOpen={(id) => navigate(id)} />
+          ) : (
           <DiagramView
             layout={layout}
             theme={prefs.theme}
@@ -647,6 +674,7 @@ export function App() {
             onToggle={toggleCollapsed}
             onOpen={navigate}
           />
+          )}
           {error && (
             <div className="error" onClick={() => setError(null)} title="Dismiss">
               {error}

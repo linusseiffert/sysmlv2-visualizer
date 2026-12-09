@@ -17,6 +17,8 @@ export interface Line {
 export interface Compartment {
   title: string;
   lines: Line[];
+  /** Long text (requirement text): wrapped to the box width, a few lines at most. */
+  wrap?: boolean;
 }
 
 export interface DiagramNode {

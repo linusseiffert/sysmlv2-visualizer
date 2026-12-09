@@ -15,6 +15,7 @@ export type Marker =
   | 'triangleHollowDot'
   | 'diamondFilled'
   | 'diamondHollow'
+  | 'circlePlus'
   | 'arrowFilled'
   | 'arrowOpen';
 
@@ -29,7 +30,7 @@ export interface EdgeStyle {
   targetMarker: Marker;
   /** Guillemet keyword drawn as (part of) the edge label, e.g. «satisfy». */
   keyword?: string;
-  /** In top-down layouts the target is placed above the source (e.g. specialization). */
+  /** In top-down layouts the target is placed above the source (e.g. specialization, satisfy). */
   upward?: boolean;
   /** Drawing aid, not a model relationship: not listed in the legend/filter. */
   hidden?: boolean;
@@ -42,6 +43,7 @@ export const EDGE_STYLES: EdgeStyle[] = [
   S({ kind: 'composition', group: 'structural', label: 'Composition', color: 'c1', sourceMarker: 'diamondFilled', targetMarker: 'none' }),
   S({ kind: 'reference', group: 'structural', label: 'Reference', color: 'c1', dash: '6 3', sourceMarker: 'diamondHollow', targetMarker: 'none' }),
   S({ kind: 'specialization', group: 'structural', label: 'Specialization', color: 'c2', sourceMarker: 'none', targetMarker: 'triangleHollow', upward: true }),
+  S({ kind: 'containment', group: 'structural', label: 'Containment', color: 'c1', sourceMarker: 'circlePlus', targetMarker: 'none' }),
   S({ kind: 'typing', group: 'structural', label: 'Defined by', color: 'c3', sourceMarker: 'none', targetMarker: 'triangleHollowDot' }),
   // interconnection
   S({ kind: 'flow', group: 'interconnection', label: 'Flow', color: 'c1', sourceMarker: 'none', targetMarker: 'arrowFilled' }),
@@ -50,10 +52,10 @@ export const EDGE_STYLES: EdgeStyle[] = [
   S({ kind: 'interface', group: 'interconnection', label: 'Interface', color: 'c2', width: 2.75, sourceMarker: 'none', targetMarker: 'none' }),
   S({ kind: 'binding', group: 'interconnection', label: 'Binding', color: 'c3', dash: '2 3', sourceMarker: 'none', targetMarker: 'none' }),
   // traceability
-  S({ kind: 'satisfy', group: 'traceability', label: 'Satisfy', color: 'neutral', dash: '5 4', sourceMarker: 'none', targetMarker: 'arrowOpen', keyword: 'satisfy' }),
-  S({ kind: 'verify', group: 'traceability', label: 'Verify', color: 'neutral', dash: '5 4', sourceMarker: 'none', targetMarker: 'arrowOpen', keyword: 'verify' }),
-  S({ kind: 'derive', group: 'traceability', label: 'Derive', color: 'neutral', dash: '5 4', sourceMarker: 'none', targetMarker: 'arrowOpen', keyword: 'derive' }),
-  S({ kind: 'refine', group: 'traceability', label: 'Refine', color: 'neutral', dash: '5 4', sourceMarker: 'none', targetMarker: 'arrowOpen', keyword: 'refine' }),
+  S({ kind: 'satisfy', group: 'traceability', label: 'Satisfy', color: 'neutral', dash: '5 4', sourceMarker: 'none', targetMarker: 'arrowOpen', keyword: 'satisfy', upward: true }),
+  S({ kind: 'verify', group: 'traceability', label: 'Verify', color: 'neutral', dash: '5 4', sourceMarker: 'none', targetMarker: 'arrowOpen', keyword: 'verify', upward: true }),
+  S({ kind: 'derive', group: 'traceability', label: 'Derive', color: 'neutral', dash: '5 4', sourceMarker: 'none', targetMarker: 'arrowOpen', keyword: 'derive', upward: true }),
+  S({ kind: 'refine', group: 'traceability', label: 'Refine', color: 'neutral', dash: '5 4', sourceMarker: 'none', targetMarker: 'arrowOpen', keyword: 'refine', upward: true }),
   S({ kind: 'allocate', group: 'traceability', label: 'Allocate', color: 'neutral', dash: '5 4', sourceMarker: 'none', targetMarker: 'arrowOpen', keyword: 'allocate' }),
   S({ kind: 'dependency', group: 'traceability', label: 'Dependency', color: 'neutral', dash: '5 4', sourceMarker: 'none', targetMarker: 'arrowOpen' }),
   // behavioral

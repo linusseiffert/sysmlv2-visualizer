@@ -66,6 +66,8 @@ const MARKER_PATH: Record<Exclude<Marker, 'none'>, { d: string; filled: 'stroke'
   triangleHollowDot: { d: 'M0,0 L12,6 L0,12 Z M3.2,4.6 h2.2 v2.8 h-2.2 Z', filled: 'surface', w: 12, h: 12, refX: 12 },
   diamondFilled: { d: 'M0,6 L7,1 L14,6 L7,11 Z', filled: 'stroke', w: 14, h: 12, refX: 14 },
   diamondHollow: { d: 'M0,6 L7,1 L14,6 L7,11 Z', filled: 'surface', w: 14, h: 12, refX: 14 },
+  // containment (nested requirement): circle with a cross, at the owner
+  circlePlus: { d: 'M0.5,6 A5.5,5.5 0 1 0 11.5,6 A5.5,5.5 0 1 0 0.5,6 Z M6,0.5 V11.5 M0.5,6 H11.5', filled: 'surface', w: 12, h: 12, refX: 11.5 },
   arrowFilled: { d: 'M0,1 L10,6 L0,11 Z', filled: 'stroke', w: 10, h: 12, refX: 10 },
   arrowOpen: { d: 'M0,1 L10,6 L0,11', filled: 'none', w: 10, h: 12, refX: 10 },
 };
