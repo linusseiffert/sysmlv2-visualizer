@@ -31,6 +31,8 @@ public final class Dto {
     public List<String> files;
     public List<TreeNode> tree;
     public List<Diagnostic> diagnostics;
+    /** Views defined in the model (view usages). */
+    public List<ModelViews.Ref> modelViews;
     public long parseMs, validateMs;
     /** Linked project: files are read in place from this folder (shown with the link root label). */
     public String linkedTo;
@@ -42,6 +44,8 @@ public final class Dto {
     public String view, rootId, title;
     /** Short explanation shown with the diagram (e.g. how a sequence was derived). */
     public String note;
+    /** Model-defined view: its viewpoints (stakeholders, concerns) as text. */
+    public String viewpoint;
     /** One frame per element below the root (view opened on a package or the whole model). */
     public boolean overview;
     public long version;

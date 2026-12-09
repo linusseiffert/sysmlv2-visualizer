@@ -145,6 +145,7 @@ public final class Sysml {
   /** Views that can be opened with this element as root. */
   public static List<String> views(Element e) {
     List<String> v = new ArrayList<>();
+    if (e instanceof ViewUsage vu) return new ArrayList<>(List.of(ModelViews.viewType(vu)));
     if (e instanceof org.omg.sysml.lang.sysml.Package p) {
       v.add("general");
       if (containsCases(p)) v.add("case");

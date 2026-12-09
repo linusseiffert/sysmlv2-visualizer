@@ -8,6 +8,7 @@ final class Views {
 
   /** The element's own diagram if it supports the view, otherwise an overview of the elements below. */
   static Dto.Diagram build(ModelService.Snapshot s, String view, String elementId, Element root) {
+    if (root instanceof ViewUsage v) return ModelViews.build(s, view, elementId, v);
     boolean own = root == null ? view.equals("general") : Sysml.views(root).contains(view);
     if (root == null && view.equals("case") && containsCases(s)) own = true;
     if (root == null && view.equals("requirement") && containsRequirements(s)) own = true;

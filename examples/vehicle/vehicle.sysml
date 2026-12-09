@@ -75,4 +75,15 @@ package VehicleModel {
         transition off_to_on first off accept StartSignal then on;
         transition on_to_off first on accept StopSignal then off;
     }
+
+    // views defined in the model (toolbar: "Model views")
+    view def PartsView :> StandardViewDefinitions::GeneralView {
+        filter @SysML::PartDefinition or @SysML::PartUsage;
+    }
+    view vehicleStructure : PartsView {
+        expose VehicleModel::**;
+    }
+    view carInterconnection : StandardViewDefinitions::InterconnectionView {
+        expose car;
+    }
 }

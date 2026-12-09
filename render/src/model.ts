@@ -64,6 +64,8 @@ export interface Diagram {
   title?: string;
   /** Explanation shown with the diagram (e.g. how a sequence was derived). */
   note?: string;
+  /** Model-defined view: its viewpoints (stakeholders, concerns) as text. */
+  viewpoint?: string;
   /** One frame per element below the root, grouped in package frames. */
   overview?: boolean;
   version: number;
@@ -101,6 +103,8 @@ export interface ModelInfo {
   readOnly?: boolean;
   tree: TreeNode[];
   diagnostics: Diagnostic[];
+  /** Views defined in the model (view usages) with the diagram type they open. */
+  modelViews?: { id: string; name: string; view: string; owner?: string }[];
   parseMs: number;
   validateMs: number;
 }

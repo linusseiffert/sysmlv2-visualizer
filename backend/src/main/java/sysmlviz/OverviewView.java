@@ -33,6 +33,15 @@ final class OverviewView extends ViewSupport {
     return diagram;
   }
 
+  /** One frame per given element (a model view exposing several elements). */
+  Dto.Diagram buildFor(String rootId, List<Element> roots) {
+    diagram.rootId = rootId;
+    diagram.overview = true;
+    for (Element e : roots) if (e instanceof Type t) frame(t, null);
+    diagram.note = note;
+    return diagram;
+  }
+
   /** Looks for frame candidates among the members; {@code defsOnly} inside an element that has a frame. */
   private void scan(Namespace ns, String group, boolean defsOnly) {
     for (Element m : ns.getOwnedMember()) {

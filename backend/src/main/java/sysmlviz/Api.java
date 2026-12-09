@@ -228,6 +228,7 @@ public final class Api {
     mi.parseMs = s.parseMs;
     mi.validateMs = s.validateMs;
     mi.tree = new TreeBuilder(s).build();
+    mi.modelViews = ModelViews.list(s);
     return mi;
   }
 

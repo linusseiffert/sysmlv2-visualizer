@@ -565,6 +565,27 @@ export function App() {
             </button>
           ))}
         </div>
+        {!!model?.modelViews?.length && (
+          <label className="model-views" title="Views defined in the model (view usages)">
+            <select
+              aria-label="Model views"
+              value={model.modelViews.some((m) => m.id === root) ? root : ''}
+              onChange={(e) => {
+                const m = model.modelViews!.find((x) => x.id === e.target.value);
+                if (!m) return;
+                fallbackToGeneral.current = false;
+                openRoot(m.id, m.view);
+              }}
+            >
+              <option value="">Model views…</option>
+              {model.modelViews.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name}{m.owner ? ` (${m.owner})` : ''}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <button
           className="icon-btn"
           onClick={goUp}
@@ -751,6 +772,22 @@ export function App() {
                   {details.source.file}:{details.source.line}
                 </button>
               )}
+            </div>
+          )}
+          {diagram?.viewpoint && (
+            <div className="viewpoint">
+              {diagram.viewpoint.split('\n\n').map((block, i) => {
+                const [head, ...rest] = block.split('\n');
+                return (
+                  <div key={i}>
+                    <div className="details-name">{head}</div>
+                    {rest.map((l, j) => {
+                      const m = /^(Stakeholders|Concerns): (.*)$/.exec(l);
+                      return m ? <div key={j}><span className="muted">{m[1].toLowerCase()}</span> {m[2]}</div> : <p key={j} className="doc">{l}</p>;
+                    })}
+                  </div>
+                );
+              })}
             </div>
           )}
         </div>

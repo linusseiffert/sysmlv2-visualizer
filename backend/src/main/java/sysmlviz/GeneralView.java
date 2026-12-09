@@ -34,6 +34,41 @@ public final class GeneralView extends ViewSupport {
     return result();
   }
 
+  // ------------------------------------------------------------------ model view mode
+
+  /**
+   * The exposed elements of a model view: each as its node, nested in exposed packages, owned
+   * usages connected to their exposed owner. Features that are compartment lines of a shown owner
+   * get no node of their own.
+   */
+  public Dto.Diagram buildExposed(String rootId, String title, List<Element> exposed) {
+    diagram.rootId = rootId;
+    diagram.title = title;
+    Set<Element> set = new HashSet<>(exposed);
+    for (Element e : exposed) exposedNode(e, set);
+    relationships();
+    return result();
+  }
+
+  private Dto.Node exposedNode(Element e, Set<Element> set) {
+    String id = Sysml.id(e);
+    if (nodes.containsKey(id)) return nodes.get(id);
+    Element anc = e.getOwner();
+    while (anc != null && !set.contains(anc)) anc = anc.getOwner();
+    Dto.Node owner = anc == null ? null : exposedNode(anc, set);
+    boolean nodeWorthy = e instanceof org.omg.sysml.lang.sysml.Package || e instanceof Definition
+        || e instanceof Usage u && isNodeUsage(u);
+    if (!nodeWorthy && (owner != null && anc == e.getOwner() || !(e instanceof Usage) || e.getName() == null)) return null;
+    String container = owner == null ? null : owner.container ? owner.id : owner.parent;
+    Dto.Node n = newNode(id, e, container, owner == null ? null : owner.id, owner == null ? 1 : owner.depth + 1);
+    if (e instanceof org.omg.sysml.lang.sysml.Package) n.container = true;
+    else if (e instanceof Definition d) addFeatureCompartments(n, d, true, true);
+    else if (e instanceof Type t) ownedCompartments(n, t);
+    if (owner != null && !owner.container && e instanceof Usage u)
+      edge(u.isReference() || !u.isComposite() ? "reference" : "composition", owner.id, n.id, u, null);
+    return n;
+  }
+
   // ------------------------------------------------------------------ package mode
 
   private void members(Namespace ns, String container, int depth) {
