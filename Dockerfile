@@ -18,7 +18,9 @@ RUN npm run build
 
 # --- backend (plain javac against the OMG pilot implementation jar) -----------------
 FROM --platform=${BUILDPLATFORM:-linux/amd64} eclipse-temurin:21-jdk AS backend
-RUN apt-get update && apt-get install -y --no-install-recommends unzip curl && rm -rf /var/lib/apt/lists/*
+# retries: an Ubuntu mirror in the middle of a sync serves package lists of the wrong size for a while
+RUN for i in 1 2 3; do apt-get -o Acquire::Retries=5 update && break; sleep 20; done \
+ && apt-get -o Acquire::Retries=5 install -y --no-install-recommends unzip curl && rm -rf /var/lib/apt/lists/*
 WORKDIR /src/backend
 ARG PILOT_RELEASE=2026-09.1
 ARG PILOT_KERNEL_VERSION=0.63.1
